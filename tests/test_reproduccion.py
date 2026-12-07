@@ -110,6 +110,15 @@ def test_eventos_en_el_limite_de_quince(oficial):
     assert oficial["eventos"]["en_el_limite"] == 2
 
 
+def test_la_tabla_de_eventos_cuenta_los_paquetes_repetidos(oficial):
+    """La marca de ADR-0019 de la tesis llega a la tabla de eventos.
+
+    Sin `windows` en `build_candidate_table` la columna no existe y el resumen da 0 sin error: así
+    estuvo el taller hasta el 2026-12-07, y el Excel del experto salía sin la marca.
+    """
+    assert oficial["eventos"]["con_paquetes_repetidos"] == 5
+
+
 # Apagar la limpieza. Hasta el 2026-12-06 este camino reproducía el del borrador previo (hallazgo
 # H1: 6.923 ventanas, 45 características). Desde que la tesis decodifica los paquetes crudos
 # (ADR-0015) solo suma las 29 filas que la limpieza descarta, y el hallazgo quedó corregido en la

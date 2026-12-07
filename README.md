@@ -270,6 +270,7 @@ El taller reproduce los resultados oficiales de la tesis. Con los valores por de
 | Eventos candidatos | 49 | 49 |
 | Eventos de prioridad ≥ 4 | 5 | 5 |
 | Eventos al límite de 15 | 2 | 2 |
+| Eventos con paquetes repetidos | — | 5 |
 
 La corrida oficial es la del paper desde el commit `4d04308` de la tesis
 (`docs/paper/resultados/`). Hasta el 2026-12-06 la tabla decía 24.138 / 6.102 / 45 / 40 / 3: eran

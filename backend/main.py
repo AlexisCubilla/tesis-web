@@ -970,7 +970,8 @@ def _generar_entregable(clave: str, tipo: str, carpeta: Path) -> tuple[Path, dic
     if tipo == "experto":
         export.build_expert_excel(salida["scores"], salida["meta"], destino,
                                   features=salida["filtradas"], detection_cfg=cfg,
-                                  window_size=salida["tamano_ventana"])
+                                  window_size=salida["tamano_ventana"],
+                                  windows=salida["ventanas"])
     elif tipo == "presentable":
         export.build_presentation_excel(salida["eventos"], destino,
                                         raw_windows=salida["ventanas"], scores=salida["scores"],

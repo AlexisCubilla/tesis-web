@@ -500,6 +500,9 @@ def _ejecutar_eventos(entrada, params):
         entrada["scores"], entrada["meta"],
         features=entrada["filtradas"], detection_cfg=cfg,
         window_size=entrada["tamano_ventana"],
+        # Con las ventanas, la tabla cuenta por evento los paquetes repetidos (ADR-0019 de la
+        # tesis); sin ellas sale sin `n_paquetes_repetidos` y el experto no ve la marca.
+        windows=entrada["ventanas"],
     )
 
     salida = dict(entrada)
@@ -515,6 +518,10 @@ def _ejecutar_eventos(entrada, params):
                            tabla["n_detectores"].value_counts().sort_index(ascending=False).items()}
                           if n else {}),
         "alta_prioridad": int((tabla["n_detectores"] >= 4).sum()) if n else 0,
+        # Eventos cuyo tramo incluye algún paquete repetido (ADR-0019 de la tesis): se conservan y
+        # se marcan, así que el experto tiene que saber cuántos traen la marca.
+        "con_paquetes_repetidos": (int((tabla["n_paquetes_repetidos"] > 0).sum())
+                                   if n and "n_paquetes_repetidos" in tabla else 0),
     }
     return salida, resumen
 
