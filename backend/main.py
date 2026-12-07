@@ -675,7 +675,7 @@ def _serie_del_segmento(clave: str, hoja: str, segmento) -> "object | None":
     `datos` —el ancestro de esta rama— es lo único que da el mismo sistema de coordenadas.
 
     Por qué no se reconstruye desde las ventanas, que ya están cargadas acá. Porque la
-    deduplicación se lleva la mayoría: en la rama de la tesis quedan 6.102 ventanas de las ~22.800
+    deduplicación se lleva la mayoría: en la rama de la tesis quedan 6.445 ventanas de las 22.937
     que habría con paso 1, así que pegar ventanas dejaría huecos grandes justo en la parte
     tranquila del registro, que es la que hace falta ver.
 

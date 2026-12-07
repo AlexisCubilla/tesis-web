@@ -94,8 +94,9 @@ def _ejecutar_datos(entrada, params):
     detecta los segmentos contiguos buscando saltos en ese índice; si se pierde, los segmentos salen
     mal **sin dar error**. Por eso el caché usa joblib y no CSV.
 
-    Con `limpiar=False` no hay columna `segment`, así que el ventaneo agrupa por hoja. Ese camino
-    reproduce el del trabajo previo a esta reconstrucción (documentado como hallazgo H1 en la tesis).
+    Con `limpiar=False` no hay columna `segment`, así que el ventaneo agrupa por hoja. Desde que la
+    tesis decodifica los paquetes crudos (ADR-0015) ese camino ya no reproduce el del trabajo previo
+    (hallazgo H1, actualizado el 2026-12-06): solo agrega las 29 filas que la limpieza descarta.
     """
     from tesis import preprocessing
     from tesis.config import CONFIG
@@ -142,16 +143,20 @@ ETAPA_DATOS = Etapa(
     parametros=(
         Parametro(
             "limpiar", "Descartar filas inválidas", "booleano", _ref("datos", "limpiar", True),
-            titular="Descarta 886 filas que son huecos del decodificador, no mediciones reales.",
-            ayuda="Hay 886 filas sin datos o con las tres señales exactamente en cero: son huecos del "
-                  "programa que decodifica la telemetría, no mediciones reales. Al descartarlas, "
-                  "además se marca dónde quedó un corte, para que después ninguna ventana de análisis "
-                  "una dos tramos separados en el tiempo. "
-                  "APAGARLO SIRVE PARA VER ALGO IMPORTANTE: en el trabajo previo a esta "
-                  "reconstrucción no se limpiaba, y eso hacía que uno de los detectores "
-                  "(HDBSCAN-GLOSH) pareciera poco confiable —marcaba ventanas distintas cada vez que "
-                  "se le cambiaba la muestra—. Con los datos limpios resulta estable: aquella "
-                  "conclusión era un efecto de las filas basura. (Hallazgo H1 de la tesis.)",
+            titular="Descarta 29 filas: paquetes truncados y colas copiadas de otra hoja.",
+            ayuda="Cada fila se decodifica del paquete crudo que bajó del satélite (ADR-0015 de la "
+                  "tesis). Se descartan 29 de 25.024: 4 paquetes truncados, que no traen las tres "
+                  "señales, y 25 filas que repiten el final de la hoja anterior (colas copiadas, "
+                  "ADR-0019). Los paquetes repetidos dentro de una hoja (156) NO se descartan: se "
+                  "conservan y quedan marcados, y la tabla de eventos cuenta cuántos caen en cada uno. "
+                  "Además se marca dónde quedó un corte, para que ninguna ventana de análisis una dos "
+                  "tramos separados en el tiempo. "
+                  "Apagarlo hoy cambia poco (6.456 ventanas y 53 eventos, contra 6.445 y 49). Antes "
+                  "las tres señales se leían de las fórmulas de la hoja, que dejaban 886 filas vacías "
+                  "o en cero, y se creía que la limpieza era lo que estabilizaba a HDBSCAN-GLOSH "
+                  "(hallazgo H1). La revisión del 2026-12-06 mostró que esas filas eran paquetes "
+                  "reales sin decodificar y que aquella inestabilidad era un artefacto numérico, no "
+                  "un efecto de la limpieza.",
         ),
         Parametro(
             "hojas_excluidas", "Hojas que NO entran", "multiple",

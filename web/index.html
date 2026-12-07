@@ -358,7 +358,7 @@ window.__globo3d = (function () {
 
      LA RAMPA DE OPACIDAD SE ACORTÓ, y no es cosmético. Iba de 1 a 0,22 y el último
      peldaño quedaba a 1,31:1 contra el lienzo — el umbral para un objeto gráfico
-     es 3:1. O sea: «40 eventos», que es el resultado de toda la etapa y el número
+     es 3:1. O sea: «los eventos», que es el resultado de toda la etapa y el número
      más importante del gráfico, era la barra menos visible de las seis. Medido,
      no estimado.
 
@@ -680,27 +680,27 @@ window.__globo3d = (function () {
     <h2>Cómo funciona, paso a paso</h2>
     <div class="pasos">
       <div class="paso"><div><h3>Leer y limpiar</h3>
-        <p>Se juntan las 42 hojas y se descartan las filas vacías o en cero: son huecos del
-           decodificador, no telemetría. <span class="cifra">25.024 → 24.138 filas</span></p></div></div>
+        <p>Se juntan las 42 hojas, se decodifica cada paquete crudo y se descartan los truncados y las
+           colas copiadas de otra hoja; los paquetes repetidos se quedan, marcados. <span class="cifra">25.024 → 24.995 filas</span></p></div></div>
       <div class="paso"><div><h3>Cortar en ventanas</h3>
         <p>Una anomalía es un comportamiento en el tiempo, no un valor suelto. Se analizan tramos de 50
-           mediciones (~9 min) que se deslizan de a una. <span class="cifra">→ 22.080 ventanas</span></p></div></div>
+           mediciones (~9 min) que se deslizan de a una. <span class="cifra">→ 22.937 ventanas</span></p></div></div>
       <div class="paso"><div><h3>Quitar lo repetido</h3>
         <p>Dos ventanas vecinas comparten 49 de sus 50 datos. Las casi idénticas se descartan.
-           <span class="cifra">22.080 → 6.102 ventanas</span></p></div></div>
+           <span class="cifra">22.937 → 6.445 ventanas</span></p></div></div>
       <div class="paso"><div><h3>Resumir cada ventana</h3>
         <p>Cada tramo se describe con 24 números por señal: cuánto vale, cuánto varía, hacia dónde va y
            cuál es su ritmo. <span class="cifra">→ 72 características</span></p></div></div>
       <div class="paso"><div><h3>Quedarse con lo que informa</h3>
         <p>Se descartan las características que casi no cambian y las que dicen lo mismo que otra.
-           <span class="cifra">72 → ~45</span></p></div></div>
+           <span class="cifra">72 → 46</span></p></div></div>
       <div class="paso"><div><h3>Cinco buscadores</h3>
         <p>Isolation Forest, ECOD, COPOD, PCA y HDBSCAN-GLOSH puntúan cada ventana. Cada uno tiene una
            idea distinta de «raro»; el acuerdo entre ellos reemplaza a la respuesta correcta que no
            existe.</p></div></div>
       <div class="paso"><div><h3>Agrupar en eventos</h3>
         <p>Una misma anomalía aparece marcada en muchas ventanas solapadas. Se consolidan en un evento
-           con su tramo temporal. <span class="cifra">151 ventanas → 40 eventos</span></p></div></div>
+           con su tramo temporal. <span class="cifra">204 ventanas → 49 eventos</span></p></div></div>
       <div class="paso"><div><h3>El entregable</h3>
         <p>Un Excel con una fila por evento: dónde ocurrió, cuántos detectores lo marcan y qué
            características se desviaron. Eso es lo que revisa el experto.</p></div></div>
@@ -713,11 +713,11 @@ window.__globo3d = (function () {
     <div class="tarjeta">
       <div class="embudo">
         <div class="nivel"><span>Registros de telemetría</span><div class="barra-e" style="width:100%"></div><span class="cant">25.024</span></div>
-        <div class="nivel"><span>Ventanas analizadas</span><div class="barra-e" style="width:88%"></div><span class="cant">22.080</span></div>
-        <div class="nivel"><span>Tras quitar repetidas</span><div class="barra-e" style="width:24%"></div><span class="cant">6.102</span></div>
-        <div class="nivel"><span>Marcas de los detectores</span><div class="barra-e" style="width:6%"></div><span class="cant">310</span></div>
-        <div class="nivel"><span>Ventanas candidatas</span><div class="barra-e" style="width:3%"></div><span class="cant">151</span></div>
-        <div class="nivel"><span>Eventos para el experto</span><div class="barra-e" style="width:1.2%;min-width:8px"></div><span class="cant">40</span></div>
+        <div class="nivel"><span>Ventanas analizadas</span><div class="barra-e" style="width:92%"></div><span class="cant">22.937</span></div>
+        <div class="nivel"><span>Tras quitar repetidas</span><div class="barra-e" style="width:26%"></div><span class="cant">6.445</span></div>
+        <div class="nivel"><span>Marcas de los detectores</span><div class="barra-e" style="width:6%"></div><span class="cant">325</span></div>
+        <div class="nivel"><span>Ventanas candidatas</span><div class="barra-e" style="width:3%"></div><span class="cant">204</span></div>
+        <div class="nivel"><span>Eventos para el experto</span><div class="barra-e" style="width:1.2%;min-width:8px"></div><span class="cant">49</span></div>
       </div>
     </div>
   </section>

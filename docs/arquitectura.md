@@ -20,7 +20,9 @@ parámetro nuevo (por ejemplo, el interruptor de limpieza), el cambio va **en el
 su ADR y su entrada de changelog — no acá.
 
 **Verificación.** Con los valores por defecto el taller reproduce la corrida oficial exactamente:
-24.138 filas, 6.102 ventanas, 45 características, 40 eventos, 3 en el límite. Hay tests que lo
+24.995 filas, 6.445 ventanas, 46 características, 49 eventos, 5 de prioridad ≥ 4, 2 en el límite
+(hasta el 2026-12-06 eran 24.138, 6.102, 45, 40 y 3 en el límite; la tesis corrigió la lectura de
+los datos en sus ADR-0015 y ADR-0019, y la tabla cruda del taller se regeneró). Hay tests que lo
 afirman (`mise run test`), porque una afirmación así no puede depender de que alguien la mire.
 
 **Cómo se cumple, en concreto.** El paquete se instala con `pip install -e`, así que no hay copia:
@@ -94,9 +96,21 @@ segmentos salen mal **sin dar error**. Verificado: con `joblib` el índice se pr
 devuelve exactamente lo mismo que partiendo del Excel.
 
 **Qué queda configurable igual.** La selección de hojas y la limpieza, que son instantáneas (0,02 s) y
-son decisiones de verdad. La limpieza en particular es el interruptor del hallazgo H1 de la tesis:
-apagarla reproduce el camino del borrador previo (22.966 ventanas) y muestra en vivo cómo se derrumba
-la estabilidad de HDBSCAN-GLOSH.
+son decisiones de verdad. La limpieza en particular era el interruptor del hallazgo H1 de la tesis:
+apagarla reproducía el camino del borrador previo (6.923 ventanas tras dedup) y mostraba en vivo cómo
+se derrumbaba la estabilidad de HDBSCAN-GLOSH.
+
+**Actualización 2026-12-07.** Eso ya no es así. La tesis decodifica las señales del paquete crudo
+(ADR-0015), y las 886 filas que la limpieza tiraba eran paquetes reales sin decodificar; ahora
+descarta 29 (4 paquetes truncados y 25 colas copiadas de la hoja anterior, ADR-0019) y apagarla da
+6.456 ventanas tras dedup en vez de 6.445. La caída de GLOSH resultó un artefacto numérico y no un
+efecto de la limpieza (`docs/hallazgos.md` de la tesis, H1 actualizado). El interruptor queda porque
+sigue siendo una decisión, y su texto de ayuda cuenta la historia corregida.
+
+**Trampa nueva, por lo mismo.** La tabla cruda es un archivo local que no se versiona: cuando la
+tesis cambia cómo lee el Excel, el taller sigue usando la vieja hasta que alguien corre
+`scripts/exportar_crudo.py`. Una tabla sin las columnas `cola_copiada` y `paquete_repetido` es
+anterior a ADR-0019, y `preprocessing.clean` avisa con un `UserWarning`.
 
 ---
 
@@ -224,7 +238,7 @@ alineados con la línea de base, y en algunas plataformas la estrella sale color
 son SVG: como **máscara** (`--ico-mas`, `--ico-menos`, `--ico-chevron`) cuando el ícono lo pone un
 `::before`, y como marcado (`.ico`, y los ayudantes `icoEstrella()` / `icoFlecha()` de `app.js`)
 cuando va suelto. La máscara toma el color de quien la usa, así el ícono queda dentro de la paleta.
-La flecha **en prosa** —«25.024 → 24.138 filas»— sigue siendo texto: ahí el signo significa «pasa a
+La flecha **en prosa** —«25.024 → 24.995 filas»— sigue siendo texto: ahí el signo significa «pasa a
 ser», no es un ícono.
 
 **Excepción anotada.** El globo terráqueo y el satélite del inicio llevan colores fijos, fuera de la

@@ -81,31 +81,42 @@ def test_la_configuracion_de_referencia_sale_de_la_tesis():
     )
 
 
-# Tabla «Verificación» del README. Un cambio acá tiene que ir acompañado allá.
+# Tabla «Verificación» del README. Un cambio acá tiene que ir acompañado allá. Son los valores de
+# la corrida del paper desde el commit 4d04308 de la tesis (`docs/paper/resultados/`), con la tabla
+# cruda regenerada (ADR-0015 y ADR-0019 de la tesis); actualizados el 2026-12-07.
 def test_filas_tras_la_limpieza(oficial):
-    assert oficial["datos"]["filas_salida"] == 24_138
+    assert oficial["datos"]["filas_salida"] == 24_995
 
 
 def test_ventanas_tras_el_dedup(oficial):
-    assert oficial["ventaneo"]["ventanas_conservadas"] == 6_102
+    assert oficial["ventaneo"]["ventanas_conservadas"] == 6_445
 
 
 def test_caracteristicas_finales(oficial):
-    assert oficial["filtrado"]["features_salida"] == 45
+    assert oficial["filtrado"]["features_salida"] == 46
 
 
 def test_eventos_candidatos(oficial):
-    assert oficial["eventos"]["eventos"] == 40
+    assert oficial["eventos"]["eventos"] == 49
+
+
+def test_eventos_de_alta_prioridad(oficial):
+    """Los marcados por cuatro o cinco detectores: los que el paper discute uno por uno."""
+    assert oficial["eventos"]["alta_prioridad"] == 5
 
 
 def test_eventos_en_el_limite_de_quince(oficial):
     """Los que tocan el tope de ventanas por evento firmado en la tesis (ADR-0008)."""
-    assert oficial["eventos"]["en_el_limite"] == 3
+    assert oficial["eventos"]["en_el_limite"] == 2
 
 
-# El hallazgo H1: apagar la limpieza reproduce el camino del borrador previo. Es la comparación que
-# sostiene el hallazgo, así que también tiene que seguir dando lo mismo.
-def test_h1_sin_limpieza_reproduce_el_borrador_previo(sin_limpieza):
+# Apagar la limpieza. Hasta el 2026-12-06 este camino reproducía el del borrador previo (hallazgo
+# H1: 6.923 ventanas, 45 características). Desde que la tesis decodifica los paquetes crudos
+# (ADR-0015) solo suma las 29 filas que la limpieza descarta, y el hallazgo quedó corregido en la
+# tesis. Se sigue afirmando para que el interruptor no cambie de efecto en silencio.
+def test_sin_limpieza_solo_suma_las_filas_descartadas(sin_limpieza):
+    assert sin_limpieza["datos"]["filas_salida"] == 25_024
     assert sin_limpieza["ventaneo"]["ventanas_generadas"] == 22_966
-    assert sin_limpieza["ventaneo"]["ventanas_conservadas"] == 6_923
-    assert sin_limpieza["filtrado"]["features_salida"] == 45
+    assert sin_limpieza["ventaneo"]["ventanas_conservadas"] == 6_456
+    assert sin_limpieza["filtrado"]["features_salida"] == 46
+    assert sin_limpieza["eventos"]["eventos"] == 53

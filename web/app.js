@@ -1231,7 +1231,7 @@ let _tablaEventos = null;
    así que cualquier columna es un criterio legítimo y no hace falta elegir por la persona cuáles
    valen. Es además la interacción que todo el mundo ya conoce.
 
-   Se ordena en el navegador y no en el servidor: los 40 eventos ya están acá, así que reordenar es
+   Se ordena en el navegador y no en el servidor: los eventos ya están acá, así que reordenar es
    instantáneo y no hay una segunda ronda de peticiones que pueda contestar distinto. El backend
    sigue siendo fuente de DATOS, no de presentación. */
 

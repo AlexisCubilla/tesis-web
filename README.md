@@ -264,14 +264,23 @@ El taller reproduce los resultados oficiales de la tesis. Con los valores por de
 
 | | Tesis (corrida oficial) | Taller |
 |---|---|---|
-| Filas tras limpieza | 24.138 | 24.138 |
-| Ventanas tras dedup | 6.102 | 6.102 |
-| Características finales | 45 | 45 |
-| Eventos candidatos | 40 | 40 |
-| Eventos al límite de 15 | 3 | 3 |
+| Filas tras limpieza | 24.995 | 24.995 |
+| Ventanas tras dedup | 6.445 | 6.445 |
+| Características finales | 46 | 46 |
+| Eventos candidatos | 49 | 49 |
+| Eventos de prioridad ≥ 4 | 5 | 5 |
+| Eventos al límite de 15 | 2 | 2 |
 
-Y apagando la limpieza reproduce el camino del borrador previo documentado en el hallazgo H1 de la
-tesis: 22.966 ventanas, 6.923 tras dedup, 45 características.
+La corrida oficial es la del paper desde el commit `4d04308` de la tesis
+(`docs/paper/resultados/`). Hasta el 2026-12-06 la tabla decía 24.138 / 6.102 / 45 / 40 / 3: eran
+los números de antes de que la tesis decodificara los paquetes crudos (ADR-0015) y separara las colas
+copiadas de los paquetes repetidos (ADR-0019). **La tabla cruda de una instalación anterior quedó
+vieja y hay que regenerarla** con `scripts/exportar_crudo.py`; las ramas ya calculadas siguen
+mostrando lo que se calculó con ella.
+
+Apagando la limpieza salen 22.966 ventanas, 6.456 tras dedup, 46 características y 53 eventos. Ese
+camino ya no reproduce el del borrador previo (6.923 tras dedup, 45 características, hallazgo H1 de
+la tesis): con los paquetes decodificados, la limpieza solo descarta 29 filas.
 
 Esa tabla **no se comprueba mirándola**: hay un test que corre la cadena entera y afirma cada número.
 
@@ -300,7 +309,7 @@ configuración.
 ```
 
 **La vista de fase** es el centro de la pantalla. Al hacer clic en un círculo se abre el paso completo:
-qué entró y qué salió (`24.138 mediciones → 6.102 tramos`), con qué parámetros, los números clave y la
+qué entró y qué salió (`24.995 mediciones → 6.445 tramos`), con qué parámetros, los números clave y la
 visualización de sus datos. Cada etapa muestra lo suyo:
 
 | Paso | Qué se ve |
