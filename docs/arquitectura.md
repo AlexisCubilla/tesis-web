@@ -731,3 +731,41 @@ de Procedencia del Excel escribía «SÍ — coincide en todos los parámetros»
 archivo indistinguible del oficial que el A7 existe para evitar. `app.js` ya recorría la unión de
 claves y usaba el `defecto` de la etapa como valor esperado; la copia del backend se había quedado
 atrás. Corregido y con tres tests que lo fijan.
+
+---
+
+## A20 — El caché no conoce el commit de la tesis: se avisa, no se invalida
+
+**El problema (2026-12-07).** La clave de un nodo es `sha256(etapa + parámetros + padre)` (A3): no
+entra ni el commit del paquete `tesis` ni la tabla cruda. Cuando la tesis corrigió la lectura del
+Excel (sus ADR-0015 y ADR-0019) y el paper pasó de 40 a 49 eventos, la rama de la tesis del taller
+siguió mostrando los 40 de agosto, sin ningún error, porque la misma configuración daba la misma
+clave y el caché la devolvía. El commit sí se guardaba en cada nodo (`commit_tesis`), pero nadie lo
+comparaba con el que corre.
+
+**Decisión.** Dos avisos, sin tocar la clave:
+
+1. En la vista de fase, un paso calculado con otro commit lo dice: con qué versión salió y con cuál
+   corre ahora el taller.
+2. Arriba del taller, si la tabla cruda no trae las columnas `cola_copiada` y `paquete_repetido`
+   (`almacen.tabla_cruda_vieja()`, servido en `/api/estado`), se pide regenerarla.
+
+**Por qué no meter el commit en la clave.** Por dos motivos. Primero, el trabajo humano cuelga de
+la clave: las clasificaciones de los revisores (A17), los documentos comentados de la revisión y
+los juicios exportados para la Etapa 2 se guardan por la clave del nodo de eventos. Cambiar cómo se
+calcula la clave dejaría todo eso huérfano de un día para el otro, que es justo lo que el borrado
+protegido existe para impedir. Segundo, la mayoría de los commits de la tesis no tocan el pipeline
+(texto del paper, ADR, changelog): invalidar todo en cada uno obligaría a recalcular por nada y
+haría inservible el caché del A3.
+
+**Alternativa descartada: una huella del código del pipeline.** Hashear solo `src/tesis/` en vez
+del commit esquivaría los cambios de texto, pero sigue dejando huérfano el trabajo humano en el
+primer cambio real, y no ve la tabla cruda, que fue lo que se movió esta vez.
+
+**Qué queda sin resolver.** Con el aviso, quien mira sabe que el número puede ser viejo, pero el
+taller no ofrece recalcular en el lugar: una rama con trabajo humano encima no se puede borrar
+(A17), y pedir la misma configuración devuelve el mismo nodo. Para ver los números de hoy al lado de
+los viejos, hoy se levanta un segundo taller con otra carpeta de datos (README, «Resultados de otro
+commit»). Si eso se vuelve frecuente, la salida es una versión de los datos explícita en la raíz
+del árbol, que el usuario elige y que entra en la clave del primer paso; es una decisión de la tesis
+(qué es «la misma corrida»), no solo del taller.

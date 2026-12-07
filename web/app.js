@@ -92,12 +92,20 @@ async function iniciar() {
   S.usuario ? habilitarEscritura() : modoLectura();
   S.oficial = est.config_tesis || {};
   S.muestreo = est.muestreo_segundos || 10.6;
+  S.commit = est.commit_tesis;
   $('#sello').textContent = `tesis @ ${est.commit_tesis}`;
   $('#sello').title = `Paquete de la tesis instalado desde ${est.ruta_tesis}`;
   if (!est.datos_listos) {
     $('#alerta-datos').innerHTML = `<div class="aviso" style="margin:16px 0">
       <strong>Faltan los datos base.</strong> Generalos una vez con
       <span class="mono">mise run datos</span> y recargá la página.</div>`;
+  } else if (est.tabla_cruda_vieja) {
+    /* La tabla cruda es local y no se versiona: si la tesis cambia cómo lee el Excel, el taller
+       sigue corriendo sobre la vieja sin dar error, solo con otros números (ADR A4). */
+    $('#alerta-datos').innerHTML = `<div class="aviso" style="margin:16px 0">
+      <strong>La tabla cruda es anterior a la lectura corregida de la tesis</strong> (ADR-0015 y
+      ADR-0019): no decodifica los paquetes ni separa las colas copiadas de los paquetes repetidos.
+      Regenerala con <span class="mono">mise run datos</span> y recargá la página.</div>`;
   }
 
   /* Los <canvas> no heredan las variables CSS: `grafico.js` se repinta solo al cambiar de tema,
@@ -385,7 +393,7 @@ function pintarFase() {
     $('#fase-desc').textContent = S.nodos.length
       ? 'Elegí un círculo del mapa para ver qué produjo ese paso, o empezá una rama nueva desde cero.'
       : 'El pipeline tiene 6 pasos. Arrancá por el primero, o corré de una la configuración con la que la tesis reporta sus resultados.';
-    ['#fase-flujo', '#fase-params', '#fase-resumen', '#fase-visual'].forEach((s) => $(s).innerHTML = '');
+    ['#fase-procedencia', '#fase-flujo', '#fase-params', '#fase-resumen', '#fase-visual'].forEach((s) => $(s).innerHTML = '');
     $('#btn-borrar').style.display = 'none';
     $('#btn-nombrar').style.display = 'none';
     $('#fase-acciones').innerHTML = (S.nodos.length || !S.usuario) ? '' :
@@ -411,6 +419,19 @@ function pintarFase() {
   $('#btn-borrar').style.display = escribe;
   $('#btn-nombrar').style.display = escribe;
   $('#btn-nombrar').textContent = n.etiqueta ? 'Cambiar el nombre' : 'Ponerle nombre';
+
+  /* EL CACHÉ NO CONOCE EL COMMIT (ADR A20). La clave de un nodo es etapa + parámetros + padre, así
+     que un paso calculado con otra versión de la tesis se sigue mostrando tal cual después de que
+     el código cambia. No se invalida —se perdería el trabajo humano colgado de esa clave—: se avisa. */
+  const otroCommit = n.estado === 'listo' && n.commit_tesis && S.commit
+    && n.commit_tesis !== 'desconocido' && S.commit !== 'desconocido' && n.commit_tesis !== S.commit;
+  $('#fase-procedencia').innerHTML = otroCommit
+    ? `<div class="aviso info" style="margin:12px 0 0;font-size:.85rem">
+        <strong>Calculado con otra versión de la tesis.</strong> Este paso salió de
+        <span class="mono">tesis @ ${n.commit_tesis}</span> y el taller corre ahora con
+        <span class="mono">tesis @ ${S.commit}</span>. El resultado guardado no se recalcula solo:
+        si el cambio tocó el pipeline o los datos, estos números no son los que daría hoy.</div>`
+    : '';
 
   if (n.estado === 'listo') {
     const [entra, sale] = flujoDe(n);

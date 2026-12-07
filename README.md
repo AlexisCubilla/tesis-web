@@ -277,7 +277,7 @@ La corrida oficial es la del paper desde el commit `4d04308` de la tesis
 los números de antes de que la tesis decodificara los paquetes crudos (ADR-0015) y separara las colas
 copiadas de los paquetes repetidos (ADR-0019). **La tabla cruda de una instalación anterior quedó
 vieja y hay que regenerarla** con `scripts/exportar_crudo.py`; las ramas ya calculadas siguen
-mostrando lo que se calculó con ella.
+mostrando lo que se calculó con ella (ver «Resultados de otro commit» más abajo).
 
 Apagando la limpieza salen 22.966 ventanas, 6.456 tras dedup, 46 características y 53 eventos. Ese
 camino ya no reproduce el del borrador previo (6.923 tras dedup, 45 características, hallazgo H1 de
@@ -293,6 +293,31 @@ Vale la pena entender contra qué protege. El taller *importa* el paquete `tesis
 que evoluciona por su cuenta — ese es el diseño, y por eso la interfaz muestra siempre con qué commit
 está corriendo. Un ajuste allá que mueva cualquiera de estos números no daría error: daría **otro
 número, en silencio**. El test lo convierte en un fallo ruidoso.
+
+### Resultados de otro commit
+
+El test protege el código, no lo que ya está guardado. Una rama calculada se guarda por
+etapa + parámetros + padre, sin el commit de la tesis ni la tabla cruda, así que **después de un
+cambio en la tesis las ramas viejas siguen mostrando sus números viejos**. Así pasó el 2026-12-07:
+la rama de la tesis seguía en 40 eventos con el paper ya en 49. Desde entonces el taller avisa en
+dos lugares (decisión A20 en `docs/arquitectura.md`):
+
+- en la vista de fase, cuando un paso se calculó con otro commit que el que corre;
+- arriba de todo, cuando la tabla cruda es anterior a la lectura corregida (ADR-0015 y ADR-0019 de
+  la tesis): se regenera con `mise run datos`, o con
+  `podman compose exec taller python scripts/exportar_crudo.py`.
+
+No se recalcula solo, porque las clasificaciones, la revisión y los juicios exportados cuelgan de
+la clave de la rama. Para ver los números de hoy al lado de los viejos sin tocar nada, se levanta
+un segundo taller con una carpeta de datos nueva que solo tenga la tabla cruda regenerada, por
+ejemplo en el puerto 8001 (PowerShell, desde la carpeta del taller):
+
+```powershell
+podman run -d --name tesis-web_corregido -p 8001:8000 --env-file .env -e RUTA_TESIS=/tesis -e DIR_DATOS=/app/data -e DIR_WEB=/app/web -e TESIS_BASE_DIR=/tesis/data/raw -v "<ruta a codigo>:/tesis:z" -v "<carpeta nueva>:/app/data:z" -v "${PWD}\web:/app/web:z" localhost/taller-etapa1:dev
+```
+
+Ese taller no está en la red del Document Server de compose, así que la revisión de entregables
+no va a andar ahí; el resto funciona igual. Se borra con `podman rm -f tesis-web_corregido`.
 
 ## Cómo se navega el taller
 

@@ -104,6 +104,7 @@ def get_estado(request: Request):
         version = None
     return {
         "datos_listos": almacen.TABLA_CRUDA.exists(),
+        "tabla_cruda_vieja": almacen.tabla_cruda_vieja(),
         "commit_tesis": almacen.commit_tesis(),
         "version_tesis": version,
         "ruta_tesis": str(ajustes.ruta_tesis()),

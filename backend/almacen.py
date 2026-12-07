@@ -120,6 +120,44 @@ def commit_tesis() -> str:
         return "desconocido"
 
 
+#: Columnas que `io.load_raw_sheets` agrega desde ADR-0019 de la tesis. Una tabla cruda sin ellas se
+#: generó con la lectura anterior (señales tomadas de las fórmulas de la hoja, sin decodificar el
+#: paquete de la columna B): da 24.138 filas limpias en vez de 24.995 y todo lo de abajo cambia.
+COLUMNAS_CRUDA_ACTUAL = ("cola_copiada", "paquete_repetido")
+
+_cruda_vista: tuple[float, bool] | None = None
+
+
+def tabla_cruda_vieja(ruta: Path | None = None) -> bool:
+    """`True` si la tabla cruda existe pero es anterior a la lectura corregida de la tesis.
+
+    Por qué hace falta. La tabla es un archivo local, no versionado, que se genera una vez
+    (ADR A4). Cuando la tesis cambió cómo lee el Excel (ADR-0015 y ADR-0019, 2026-12-06), el taller
+    siguió corriendo sobre la vieja sin ningún error: solo con otros números. Se mira la presencia
+    de las columnas y no una fecha, porque es lo que distingue de verdad una lectura de la otra.
+
+    Se recuerda por fecha de modificación: `/api/estado` lo pregunta en cada carga de página y la
+    tabla solo cambia cuando alguien corre `scripts/exportar_crudo.py`.
+    """
+    global _cruda_vista
+    import joblib
+
+    ruta = ruta or TABLA_CRUDA
+    if not ruta.exists():
+        return False
+    mtime = ruta.stat().st_mtime
+    if ruta == TABLA_CRUDA and _cruda_vista and _cruda_vista[0] == mtime:
+        return _cruda_vista[1]
+    try:
+        columnas = set(joblib.load(ruta).columns)
+    except Exception:
+        return False
+    vieja = not set(COLUMNAS_CRUDA_ACTUAL) <= columnas
+    if ruta == TABLA_CRUDA:
+        _cruda_vista = (mtime, vieja)
+    return vieja
+
+
 # --------------------------------------------------------------------------------------
 # Operaciones sobre el árbol
 # --------------------------------------------------------------------------------------
