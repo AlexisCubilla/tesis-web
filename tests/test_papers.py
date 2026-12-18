@@ -160,3 +160,46 @@ def test_sin_manifiesto_la_lista_esta_vacia_y_no_falla(taller):
     r = cliente.get("/api/papers")
     assert r.status_code == 200
     assert r.json()["papers"] == []
+
+
+def test_un_idioma_oculto_no_se_ofrece_ni_se_sirve(taller):
+    """`ocultar` deja el PDF en la tesis pero fuera del taller: ni en la lista ni por URL directa.
+
+    Y si ningún paper lo tiene, la pantalla no lo ofrece: `idiomas` queda con uno solo y el selector
+    no se dibuja. Publicarlo después es borrar la línea del manifiesto, sin tocar el taller.
+    """
+    cliente, tesis = taller
+    _manifiesto(tesis, [{
+        "id": "ijimai-etapa1",
+        "titulo": {"es": "Título", "en": "Title"},
+        "pdf": {"es": "docs/paper/es.pdf", "en": "docs/paper/en.pdf"},
+        "ocultar": ["en"],
+    }])
+    _entrar_como_revisor(cliente)
+    info = cliente.get("/api/papers").json()
+    assert info["idiomas"] == {"es": "Español"}
+    assert info["problemas"] == []
+    (p,) = info["papers"]
+    assert p["idiomas"]["en"] == {"disponible": False}
+    assert cliente.get("/api/papers/ijimai-etapa1/en.pdf").status_code == 404
+    assert cliente.get("/api/papers/ijimai-etapa1/en.pdf?descargar=1").status_code == 404
+    assert cliente.get("/api/papers/ijimai-etapa1/es.pdf").content == PDF_ES
+
+    # Si otro paper sí lo tiene publicado, el idioma vuelve a ofrecerse.
+    _manifiesto(tesis, [
+        {"id": "ijimai-etapa1", "pdf": {"es": "docs/paper/es.pdf", "en": "docs/paper/en.pdf"},
+         "ocultar": ["en"]},
+        {"id": "otro", "pdf": {"en": "docs/paper/en.pdf"}},
+    ])
+    assert list(cliente.get("/api/papers").json()["idiomas"]) == ["es", "en"]
+    assert cliente.get("/api/papers/ijimai-etapa1/en.pdf").status_code == 404
+
+
+def test_ocultar_mal_escrito_se_avisa_y_no_oculta_nada(taller):
+    cliente, tesis = taller
+    _manifiesto(tesis, [{"id": "x", "pdf": {"es": "docs/paper/es.pdf", "en": "docs/paper/en.pdf"},
+                         "ocultar": "en"}])
+    _entrar_como_revisor(cliente)
+    info = cliente.get("/api/papers").json()
+    assert any("ocultar" in m for m in info["problemas"])
+    assert list(info["idiomas"]) == ["es", "en"]

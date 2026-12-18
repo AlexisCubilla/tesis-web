@@ -810,6 +810,15 @@ la tesis y del taller. No se recuerda entre visitas a propósito: quien comparte
 `idioma` sabe qué va a ver el otro. Si un paper no tiene el idioma pedido se abre el que tenga. Los
 textos de la propia sección siguen al idioma elegido; la barra del sitio queda en español.
 
+**Un idioma se puede ocultar sin borrarlo (2026-12-18).** Los autores decidieron no mostrar todavía la
+versión en inglés, pero conservar la función para cuando la publiquen. Cada entrada del manifiesto
+acepta `"ocultar": ["en"]`: el PDF sigue en la tesis, y el taller ni lo lista ni lo sirve (404 aunque
+se escriba la URL). La pantalla ofrece solo los idiomas que tiene al menos un paper, y con uno solo no
+dibuja el selector. Publicar el inglés es borrar esa línea en la tesis, sin tocar el taller.
+*Por qué en el manifiesto y no en el taller:* es una decisión sobre cada paper, de los autores, y
+vive al lado de los PDF que gobierna; con un interruptor global acá, publicar la traducción de un
+paper habría mostrado también la de los demás.
+
 **El visor es EmbedPDF 2.15.1, vendorizado.** Lo eligieron los autores. Sigue el A6: el archivo vive
 en `web/vendor/embedpdf/` y no hay CDN ni paso de compilación (es un módulo ES que se importa tal
 cual). Por defecto la librería pide PDFium a jsDelivr y fuentes a jsDelivr y Google Fonts; las

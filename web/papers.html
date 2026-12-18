@@ -141,9 +141,14 @@ function en(campo, idioma) {
   return (campo && (campo[idioma] || Object.values(campo)[0])) || '';
 }
 
+/** Qué pide la URL. Un idioma que el servidor no ofrece —oculto en todos los papers, o inventado—
+ *  se trata como si no estuviera: vale el de por defecto, o el primero que se ofrezca. */
 function estadoUrl() {
   const q = new URLSearchParams(location.search);
-  const idioma = Object.hasOwn(T, q.get('idioma')) ? q.get('idioma') : POR_DEFECTO;
+  const ofrecidos = info ? Object.keys(info.idiomas) : Object.keys(T);
+  const porDefecto = ofrecidos.includes(POR_DEFECTO) ? POR_DEFECTO : ofrecidos[0];
+  const pedido = q.get('idioma');
+  const idioma = Object.hasOwn(T, pedido) && ofrecidos.includes(pedido) ? pedido : porDefecto;
   return { id: q.get('id'), idioma };
 }
 
@@ -162,6 +167,9 @@ function tema() {
 
 function botonesIdioma(idioma, disponibles, alElegir) {
   grupo.innerHTML = '';
+  // Con un solo idioma ofrecido no hay nada que elegir: el selector ni se dibuja. Es el caso
+  // mientras la versión en inglés está oculta (`ocultar` en docs/publicaciones.json de la tesis).
+  grupo.hidden = Object.keys(info.idiomas).length < 2;
   for (const [codigo, nombre] of Object.entries(info.idiomas)) {
     const b = document.createElement('button');
     b.type = 'button';

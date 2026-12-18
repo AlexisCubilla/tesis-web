@@ -13,6 +13,11 @@ EL MANIFIESTO NO ES DE CONFIANZA CIEGA. Lo escribe otro repo, y sus rutas termin
 `FileResponse`. Una entrada vale solo si su `id` es un identificador simple y cada ruta es un `.pdf`
 que, resuelta, queda dentro del repo de la tesis. Lo que no cumple se descarta en silencio para el
 visitante y queda en `problemas` para quien mire `/api/papers`.
+
+UN IDIOMA SE PUEDE OCULTAR SIN BORRARLO. `"ocultar": ["en"]` en una entrada deja ese PDF afuera de la
+lista y del servidor —ni se ofrece ni se sirve, aunque alguien escriba la URL a mano— mientras el
+archivo sigue en la tesis. Es para una traducción que todavía no se publica: el día que sí, se borra
+la línea del manifiesto y aparece, sin tocar el taller.
 """
 
 from __future__ import annotations
@@ -77,9 +82,13 @@ def leer() -> tuple[list[dict], list[str]]:
         if not isinstance(pid, str) or not _ID.match(pid) or pid in vistos:
             problemas.append(f"entrada {k}: id inválido o repetido ({pid!r})")
             continue
+        ocultos = crudo.get("ocultar") or []
+        if not isinstance(ocultos, list):
+            problemas.append(f"{pid}: 'ocultar' tiene que ser una lista de idiomas; se ignora")
+            ocultos = []
         pdfs = {}
         for idioma, relativa in (crudo.get("pdf") or {}).items():
-            if idioma not in IDIOMAS:
+            if idioma not in IDIOMAS or idioma in ocultos:
                 continue
             ruta = _ruta_segura(relativa)
             if ruta is None:
@@ -130,7 +139,13 @@ def _ultimo_commit(archivo: Path) -> dict | None:
 
 
 def informe() -> dict:
-    """La lista para la pantalla: cada paper con sus idiomas, y de qué commit sale cada PDF."""
+    """La lista para la pantalla: cada paper con sus idiomas, y de qué commit sale cada PDF.
+
+    `idiomas` son los que la pantalla ofrece: los que tiene al menos un paper, en el orden de
+    `IDIOMAS`. Con uno solo, la pantalla no dibuja el selector. Un idioma oculto en todos los papers
+    no aparece en ningún lado. Sin ningún paper se ofrece el de por defecto, para tener en qué
+    escribir el aviso de lista vacía.
+    """
     entradas, problemas = leer()
     papers = []
     for e in entradas:
@@ -148,4 +163,9 @@ def informe() -> dict:
                 })
         papers.append({"id": e["id"], "titulo": e["titulo"], "estado": e["estado"],
                        "destino": e["destino"], "idiomas": idiomas})
-    return {"idiomas": IDIOMAS, "papers": papers, "problemas": problemas}
+    ofrecidos = {c: n for c, n in IDIOMAS.items()
+                 if any(p["idiomas"][c]["disponible"] for p in papers)}
+    if not ofrecidos:
+        primero = next(iter(IDIOMAS))
+        ofrecidos = {primero: IDIOMAS[primero]}
+    return {"idiomas": ofrecidos, "papers": papers, "problemas": problemas}

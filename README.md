@@ -549,9 +549,14 @@ no hace falta reconstruir la imagen ni tocar este repo. Una entrada:
   "titulo": {"es": "…", "en": "…"},
   "destino": "IJIMAI — …",
   "estado": {"es": "Borrador, sin enviar", "en": "Draft, not submitted"},
-  "pdf": {"es": "docs/paper/manuscrito_ijimai_es_web.pdf", "en": "docs/paper/manuscrito_ijimai_web.pdf"}
+  "pdf": {"es": "docs/paper/manuscrito_ijimai_es_web.pdf", "en": "docs/paper/manuscrito_ijimai_web.pdf"},
+  "ocultar": ["en"]
 }
 ```
+
+`ocultar` es opcional: los idiomas que figuran ahí no se listan ni se sirven, aunque el PDF exista.
+Hoy oculta el inglés del paper de IJIMAI hasta que se publique; para mostrarlo, se borra la línea en la
+tesis. Con un solo idioma a la vista, la pantalla no muestra el selector.
 
 Las rutas son relativas a la raíz de la tesis y tienen que ser PDF dentro de ella; lo que no cumple
 se descarta y se explica en `problemas` de `GET /api/papers`. Los PDF del paper de IJIMAI son la
