@@ -533,18 +533,30 @@ Mientras diga `(starting)`, el editor puede abrir y morirse a mitad de camino. N
 En desarrollo el Document Server corre **sin firma JWT** (`JWT_ENABLED=false`). Si el del servidor
 la tiene activada, el secreto va en `OO_JWT_SECRETO`.
 
-## El paper
+## Papers
 
-Con sesión, la pestaña **Paper** (`/paper`) muestra el borrador del paper de la Etapa 1 en un visor
-de PDF, en inglés o en español, y lo deja descargar. Sin sesión no aparece: es un borrador sin
-enviar y publicarlo es decisión de los autores (ADR A21).
+Con sesión, la pestaña **Papers** (`/papers`) lista los papers de la tesis y abre cada uno en un
+visor de PDF, en español (por defecto) o en inglés, con descarga. Sin sesión no aparece: son
+borradores sin enviar y publicarlos es decisión de los autores (ADR A21).
 
-**No vive en este repo.** El taller lee `docs/paper/manuscrito_ijimai_web.pdf` y
-`manuscrito_ijimai_es_web.pdf` del repo de la tesis, así que para actualizarlo alcanza con traer el
-commit nuevo de la tesis; no hace falta reconstruir la imagen. Son la **versión de lectura**: el
-mismo PDF sin las notas `[PENDIENTE …]` ni los datos de autor de relleno, que arma
-`construir_manuscrito.py` de la tesis (desde su commit `723a3cb`). Con una tesis anterior a ese
-commit la pantalla avisa que el paper todavía no está.
+**No viven en este repo.** La lista sale de `docs/publicaciones.json` del repo de la tesis y los PDF
+también. Para sumar o actualizar un paper alcanza con commitear allá y traer el commit al servidor;
+no hace falta reconstruir la imagen ni tocar este repo. Una entrada:
+
+```json
+{
+  "id": "ijimai-etapa1",
+  "titulo": {"es": "…", "en": "…"},
+  "destino": "IJIMAI — …",
+  "estado": {"es": "Borrador, sin enviar", "en": "Draft, not submitted"},
+  "pdf": {"es": "docs/paper/manuscrito_ijimai_es_web.pdf", "en": "docs/paper/manuscrito_ijimai_web.pdf"}
+}
+```
+
+Las rutas son relativas a la raíz de la tesis y tienen que ser PDF dentro de ella; lo que no cumple
+se descarta y se explica en `problemas` de `GET /api/papers`. Los PDF del paper de IJIMAI son la
+**versión de lectura**, sin las notas `[PENDIENTE …]` ni los datos de autor de relleno, que arma
+`construir_manuscrito.py` de la tesis (desde su commit `723a3cb`).
 
 El visor es EmbedPDF, guardado en `web/vendor/embedpdf/` (ver su `LEEME.md`): no pide nada a ningún
 CDN.

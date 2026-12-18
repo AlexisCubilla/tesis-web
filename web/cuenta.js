@@ -75,11 +75,11 @@
 
   /* --- Con sesión: un avatar, y el resto adentro. ----------------------------------------- */
   function pintarMenu(usuario) {
-    /* El paper es un borrador sin enviar: lo lee cualquiera con cuenta, y sin cuenta la pestaña ni
-       aparece (la ruta igual pide sesión: esto es solo no mostrar una puerta cerrada). Va antes del
-       catálogo para que el orden sea el mismo en todas las pantallas, también en la del catálogo,
-       que trae su pestaña escrita en el HTML. */
-    agregarPestana('paper', 'Paper', 'catalogo');
+    /* Los papers son borradores sin enviar: los lee cualquiera con cuenta, y sin cuenta la pestaña
+       ni aparece (la ruta igual pide sesión: esto es solo no mostrar una puerta cerrada). Va antes
+       del catálogo para que el orden sea el mismo en todas las pantallas, también en la del
+       catálogo, que trae su pestaña escrita en el HTML. */
+    agregarPestana('papers', 'Papers', 'catalogo');
     if (usuario.rol === 'admin') agregarPestana('catalogo', 'Catálogo');
 
     const caja = document.createElement('div');

@@ -22,7 +22,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from starlette.background import BackgroundTask
 
-from . import ajustes, almacen, clasificacion, cuentas, etapas, paper, proxy_oo, revision, trabajos
+from . import ajustes, almacen, clasificacion, cuentas, etapas, papers, proxy_oo, revision, trabajos
 
 RAIZ = ajustes.RAIZ
 WEB = ajustes.DIR_WEB
@@ -1527,11 +1527,12 @@ async def revalidar_el_frontend(request, call_next):
 #:   `.../clasificacion`                      · es «lo que respondí YO». Sin sesión no hay un yo,
 #:                                              y devolverla vacía sería mentir menos que devolver
 #:                                              la de otro, pero mentir igual.
-#:   `/paper`, `/api/paper`                   · el borrador del paper. Todavía no se envió y tiene
-#:                                              decisiones abiertas (permiso de los datos, autoría):
-#:                                              lo leen los que tienen cuenta, con cualquier rol.
+#:   `/papers`, `/api/papers`                 · los borradores de los papers. Todavía no se enviaron
+#:                                              y tienen decisiones abiertas (permiso de los datos,
+#:                                              autoría): los leen los que tienen cuenta, con
+#:                                              cualquier rol (ADR A21).
 _LECTURAS_PRIVADAS = ("/api/yo", "/api/usuarios", "/usuarios", "/api/revision", "/revision",
-                      "/catalogo", "/paper", "/api/paper")
+                      "/catalogo", "/papers", "/api/papers")
 
 #: Los dos POST que no pueden pedir sesión: el que la crea y el que la cierra.
 _ESCRITURAS_ABIERTAS = frozenset({"/api/sesion", "/api/sesion/salir"})
@@ -1906,31 +1907,30 @@ def delete_seccion(clave: str, event_id: int, seccion_id: int, request: Request)
     return {"quitada": True, "id": seccion_id}
 
 
-@app.get("/api/paper")
-def get_paper():
-    """Qué idiomas del paper hay y de qué commit de la tesis sale cada PDF. Pide sesión."""
-    return paper.informe()
+@app.get("/api/papers")
+def get_papers():
+    """Los papers de la tesis (`docs/publicaciones.json`), con sus idiomas y versiones. Pide sesión."""
+    return papers.informe()
 
 
-@app.get("/api/paper/{idioma}.pdf")
-def get_paper_pdf(idioma: str, descargar: bool = False):
-    """El PDF de lectura de un idioma. Pide sesión.
+@app.get("/api/papers/{pid}/{idioma}.pdf")
+def get_paper_pdf(pid: str, idioma: str, descargar: bool = False):
+    """El PDF de lectura de un paper en un idioma. Pide sesión.
 
     `inline` por defecto, para que lo abra el visor; con `?descargar=1`, como adjunto y con un nombre
-    que dice qué es, en vez de `manuscrito_ijimai_es_web.pdf`.
+    que dice qué es (`ijimai-etapa1-es.pdf`), en vez del nombre de archivo de la tesis.
 
     `private`: la respuesta depende de tener sesión, así que ningún proxy intermedio puede guardarla
     para servírsela a otro. `no-cache` obliga a revalidar, como el resto del frontend: un `git pull`
     de la tesis cambia el PDF y no tiene que quedar el viejo en el navegador.
     """
-    archivo = paper.ruta(idioma)
+    archivo = papers.ruta(pid, idioma)
     if archivo is None:
-        raise HTTPException(404, "Ese idioma del paper no está en el repo de la tesis")
-    nombre = paper.IDIOMAS[idioma][2]
+        raise HTTPException(404, "Ese paper o ese idioma no está en el repo de la tesis")
     return FileResponse(
         archivo,
         media_type="application/pdf",
-        filename=nombre,
+        filename=papers.nombre_descarga(pid, idioma),
         content_disposition_type="attachment" if descargar else "inline",
         headers={"Cache-Control": "private, no-cache"},
     )
@@ -1969,10 +1969,10 @@ def catalogo_html():
     return FileResponse(WEB / "catalogo.html")
 
 
-@app.get("/paper")
-def paper_html():
-    """El visor del paper. Pide sesión (ver `_LECTURAS_PRIVADAS`)."""
-    return FileResponse(WEB / "paper.html")
+@app.get("/papers")
+def papers_html():
+    """La sección Papers: la lista y el visor. Pide sesión (ver `_LECTURAS_PRIVADAS`)."""
+    return FileResponse(WEB / "papers.html")
 
 
 @app.get("/revision")

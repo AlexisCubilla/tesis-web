@@ -20,7 +20,7 @@ va a consultar más de lo que se va a modificar, conviene.
 | `echarts.min.js` | 5.6.0 | Apache-2.0 (`echarts.LICENSE`) | Todos los gráficos del taller y de la pantalla de análisis |
 | `three.min.js` | r160, build UMD | MIT | El globo del héroe del inicio (`web/orbita3d.js`) |
 | `tierra.png` | — | derivada de dominio público | La textura de ese globo |
-| `embedpdf/` | 2.15.1 (`@embedpdf/snippet`) | MIT (`embedpdf/LICENSE`; PDFium vía `@embedpdf/pdfium`, MIT) | El visor del paper (`web/paper.html`, A21) |
+| `embedpdf/` | 2.15.1 (`@embedpdf/snippet`) | MIT (`embedpdf/LICENSE`; PDFium vía `@embedpdf/pdfium`, MIT) | El visor de la sección Papers (`web/papers.html`, A21) |
 
 ### `three.min.js`
 
@@ -56,9 +56,9 @@ entrada `embedpdf.js`, los cuatro trozos que importa (`embedpdf-*.js`, `worker-e
 resto del paquete se dejan afuera. Los nombres con hash los fija la librería y se importan entre sí
 por ruta relativa, así que al actualizar se reemplaza la carpeta entera, nunca un archivo suelto.
 
-Por defecto la librería baja PDFium y fuentes de jsDelivr y Google Fonts; `web/paper.html` lo apaga
+Por defecto la librería baja PDFium y fuentes de jsDelivr y Google Fonts; `web/papers.html` lo apaga
 con `wasmUrl`, `fontFallback: null` y `fonts`. Al actualizar, revisar que esas opciones sigan
-existiendo y abrir `/paper` mirando la pestaña de red: no tiene que salir nada del sitio.
+existiendo y abrir un paper en `/papers` mirando la pestaña de red: no tiene que salir nada del sitio.
 
 ## Cómo actualizar
 

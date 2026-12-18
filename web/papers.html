@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Papers — Taller Etapa 1</title>
+<link rel="stylesheet" href="estatico/estilos.css">
+<script>
+/* El tema, ANTES del primer cuadro (ver usuarios.html: mismo motivo, ADR A8). */
+try { document.documentElement.dataset.tema = localStorage.getItem('tema') || 'oscuro'; }
+catch (e) { document.documentElement.dataset.tema = 'oscuro'; }
+</script>
+<style>
+  /* Dos vistas en la misma pantalla. La lista se desplaza como cualquier página; el visor ocupa todo
+     lo que queda debajo de la barra y el que desplaza es él. */
+  body.leyendo { height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+  .tira { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px;
+    padding: 10px 18px; border-bottom: 1px solid var(--borde); position: relative; z-index: 1; }
+  .tira h1 { font-size: 1rem; margin: 0; font-weight: 600; }
+  .tira .titulo-corto { font-size: .9rem; font-weight: 600; min-width: 0; flex: 0 1 auto;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 46ch; }
+  .tira .esp { flex: 1; }
+  .tenue { font-size: .78rem; opacity: .7; }
+  .volver { font-size: .85rem; text-decoration: none; color: var(--acento); white-space: nowrap; }
+  .idiomas { display: inline-flex; border: 1px solid var(--borde); border-radius: var(--radio-2);
+    overflow: hidden; flex: none; }
+  .idiomas button { background: transparent; color: var(--texto); border: 0; padding: 5px 12px;
+    font: inherit; font-size: .82rem; cursor: pointer; }
+  .idiomas button + button { border-left: 1px solid var(--borde); }
+  .idiomas button[aria-pressed="true"] { background: var(--acento-hondo); color: var(--sobre-acento); }
+  .idiomas button:disabled { opacity: .4; cursor: not-allowed; }
+
+  #lista { max-width: 900px; margin: 0 auto; padding: 22px 18px 60px; position: relative; z-index: 1; }
+  .tarjeta { border: 1px solid var(--borde); border-radius: var(--radio-2); background: var(--panel);
+    padding: 16px 18px; margin-bottom: 14px; }
+  .tarjeta h2 { font-size: 1.02rem; line-height: 1.35; margin: 0 0 8px; }
+  .tarjeta h2 a { color: inherit; text-decoration: none; }
+  .tarjeta h2 a:hover { text-decoration: underline; }
+  .tarjeta .meta { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: .8rem; opacity: .8;
+    margin-bottom: 12px; }
+  .tarjeta .acciones { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip-estado { font-size: .74rem; padding: 2px 8px; border-radius: 999px;
+    background: var(--chip-oro-b); color: var(--chip-oro-t); }
+  .nota-lectura { font-size: .8rem; opacity: .7; margin: 0 0 16px; }
+
+  #visor { flex: 1; min-height: 0; position: relative; z-index: 1; }
+  .aviso-visor { max-width: 560px; margin: 60px auto; padding: 0 20px; text-align: center; }
+  .aviso-visor p { opacity: .85; }
+  [hidden] { display: none !important; }
+
+  /* En un teléfono, mientras se lee, la pantalla es del PDF: una fila con volver, idioma y descarga.
+     El título y la versión quedan en el `title` del botón de descarga. */
+  @media (max-width: 640px) {
+    body.leyendo .tira { padding: 8px 12px; gap: 8px; flex-wrap: nowrap; }
+    body.leyendo .tira .titulo-corto, body.leyendo .tira .tenue { display: none; }
+    .tira .boton { padding: 5px 10px; font-size: .8rem; }
+  }
+</style>
+</head>
+<body>
+<div class="estrellas"></div>
+
+<header class="barra">
+  <div class="marca"><span class="punto"></span> Etapa 1 · BIRDS-4 / TSURU</div>
+  <nav>
+    <a href=".">El proyecto</a>
+    <a href="taller">Taller</a>
+    <a href="papers" class="activo">Papers</a>
+  </nav>
+</header>
+
+<div class="tira">
+  <a class="volver" id="volver" href="papers" hidden>← Papers</a>
+  <h1 id="encabezado">Papers</h1>
+  <span class="titulo-corto" id="titulo-corto" hidden></span>
+  <div class="idiomas" role="group" aria-label="Idioma"></div>
+  <span class="tenue" id="version"></span>
+  <span class="esp"></span>
+  <a class="boton" id="descargar" href="#" download hidden>Descargar PDF</a>
+</div>
+
+<main id="lista" hidden></main>
+<div id="visor" aria-label="Visor del paper" hidden></div>
+
+<script type="module">
+/* La sección Papers. La lista sale de `GET /api/papers`, que a su vez lee `docs/publicaciones.json`
+ * de la tesis (ADR A21). Una sola pantalla con dos vistas: sin `?id=` la lista, con `?id=` el visor
+ * de ese paper. El idioma va en `?idioma=` y por defecto es español; se ofrece inglés.
+ *
+ * El visor es EmbedPDF (web/vendor/embedpdf, MIT), servido desde acá: nada de CDN (ADR A6).
+ * Tres opciones que no son decorativas:
+ *   · `wasmUrl`: sin ella, la librería baja PDFium de jsDelivr.
+ *   · `fontFallback: null` y `fonts: {ui: null, signature: null}`: sin ellas pide fuentes a
+ *     jsDelivr y a Google Fonts. Los PDF traen sus fuentes incrustadas (Typst las incrusta), y la
+ *     interfaz usa la fuente del sistema.
+ *   · `disabledCategories`: es un visor de lectura. Anotar, tachar, firmar o completar formularios
+ *     no guardaría nada en ningún lado: sacarlos de la barra es decir la verdad sobre la pantalla.
+ */
+import EmbedPDF from './estatico/vendor/embedpdf/embedpdf.js';
+
+const POR_DEFECTO = 'es';
+const DESACTIVADO = ['annotation', 'redaction', 'form', 'insert', 'history', 'markup', 'shape',
+  'stamp', 'signature', 'mode-annotate', 'mode-form', 'mode-insert', 'mode-redact', 'mode-shapes',
+  'document-open', 'document-close', 'document-protect', 'document-export',
+  // El panel de comentarios lista anotaciones; sin anotaciones queda vacío para siempre.
+  'panel-comment', 'panel-annotation-style', 'panel-redaction'];
+
+/* Los textos de la propia pantalla, en los dos idiomas: si alguien eligió inglés para leer, que la
+   tira no le quede en español. La barra del sitio sí queda en español, como en todo el taller. */
+const T = {
+  es: { papers: 'Papers', leer: 'Leer', descargar: 'Descargar PDF', volver: '← Papers',
+    nota: 'Versiones de lectura: sin las notas pendientes de los autores. No son las que se envían.',
+    falta: 'No está en este idioma', vacio: 'Todavía no hay papers',
+    vacioTxt: 'El repo de la tesis no trae <code>docs/publicaciones.json</code>, o no lista ningún paper.',
+    noEsta: 'Ese paper no está', noEstaTxt: 'No figura en la lista de la tesis.',
+    error: 'No se pudo cargar la lista', errorTxt: 'El servidor no respondió. Probá recargar la página.',
+    tesis: 'tesis' },
+  en: { papers: 'Papers', leer: 'Read', descargar: 'Download PDF', volver: '← Papers',
+    nota: 'Reading versions: without the authors\u2019 pending notes. Not the submitted ones.',
+    falta: 'Not available in this language', vacio: 'No papers yet',
+    vacioTxt: 'The thesis repository has no <code>docs/publicaciones.json</code>, or it lists no papers.',
+    noEsta: 'Paper not found', noEstaTxt: 'It is not in the thesis list.',
+    error: 'Could not load the list', errorTxt: 'The server did not answer. Try reloading the page.',
+    tesis: 'thesis' },
+};
+
+const $ = (id) => document.getElementById(id);
+const grupo = document.querySelector('.idiomas');
+const lista = $('lista');
+const caja = $('visor');
+let info = null;
+let visor = null;
+
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;',
+    '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+/** El texto de un campo en el idioma pedido; si no está, en el otro, para no dejar un hueco. */
+function en(campo, idioma) {
+  return (campo && (campo[idioma] || Object.values(campo)[0])) || '';
+}
+
+function estadoUrl() {
+  const q = new URLSearchParams(location.search);
+  const idioma = Object.hasOwn(T, q.get('idioma')) ? q.get('idioma') : POR_DEFECTO;
+  return { id: q.get('id'), idioma };
+}
+
+function ir(id, idioma, reemplazar = false) {
+  const url = new URL(location.href);
+  url.search = '';
+  if (id) url.searchParams.set('id', id);
+  if (idioma !== POR_DEFECTO) url.searchParams.set('idioma', idioma);
+  history[reemplazar ? 'replaceState' : 'pushState'](null, '', url);
+  pintar();
+}
+
+function tema() {
+  return document.documentElement.dataset.tema === 'claro' ? 'light' : 'dark';
+}
+
+function botonesIdioma(idioma, disponibles, alElegir) {
+  grupo.innerHTML = '';
+  for (const [codigo, nombre] of Object.entries(info.idiomas)) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = nombre;
+    b.lang = codigo;
+    b.setAttribute('aria-pressed', String(codigo === idioma));
+    b.disabled = !disponibles.includes(codigo);
+    if (b.disabled) b.title = T[codigo].falta;
+    b.addEventListener('click', () => alElegir(codigo));
+    grupo.appendChild(b);
+  }
+}
+
+function aviso(destino, titulo, texto) {
+  destino.innerHTML = `<div class="aviso-visor"><h2>${titulo}</h2><p>${texto}</p></div>`;
+}
+
+/* --- Vista lista ------------------------------------------------------------------------- */
+function pintarLista(idioma) {
+  const t = T[idioma];
+  document.body.classList.remove('leyendo');
+  caja.hidden = true; caja.innerHTML = ''; visor = null;
+  lista.hidden = false;
+  $('volver').hidden = true; $('titulo-corto').hidden = true; $('descargar').hidden = true;
+  $('encabezado').hidden = false; $('encabezado').textContent = t.papers;
+  $('version').textContent = '';
+  botonesIdioma(idioma, Object.keys(info.idiomas), (c) => ir(null, c, true));
+
+  if (!info.papers.length) { aviso(lista, t.vacio, t.vacioTxt); return; }
+  lista.innerHTML = `<p class="nota-lectura">${t.nota}</p>` + info.papers.map((p) => {
+    const disponibles = Object.keys(p.idiomas).filter((c) => p.idiomas[c].disponible);
+    const leeEn = disponibles.includes(idioma) ? idioma : disponibles[0];
+    const v = leeEn && p.idiomas[leeEn].version;
+    const enlace = `papers?id=${encodeURIComponent(p.id)}${idioma !== POR_DEFECTO ? `&idioma=${idioma}` : ''}`;
+    return `<article class="tarjeta" lang="${idioma}">
+      <h2><a href="${enlace}">${esc(en(p.titulo, idioma))}</a></h2>
+      <div class="meta">
+        ${en(p.estado, idioma) ? `<span class="chip-estado">${esc(en(p.estado, idioma))}</span>` : ''}
+        ${p.destino ? `<span>${esc(p.destino)}</span>` : ''}
+        <span>${disponibles.map((c) => info.idiomas[c]).join(' · ')}</span>
+        ${v ? `<span>${t.tesis} ${esc(v.commit)} · ${esc(v.fecha)}</span>` : ''}
+      </div>
+      <div class="acciones">
+        ${leeEn ? `<a class="boton primario" href="${enlace}">${t.leer}</a>
+          <a class="boton" href="api/papers/${encodeURIComponent(p.id)}/${leeEn}.pdf?descargar=1" download>${t.descargar}${leeEn !== idioma ? ` (${info.idiomas[leeEn]})` : ''}</a>` : ''}
+      </div>
+    </article>`;
+  }).join('');
+  for (const a of lista.querySelectorAll('h2 a, .acciones a.primario')) {
+    a.addEventListener('click', (e) => {
+      e.preventDefault();
+      const q = new URL(a.href).searchParams;
+      ir(q.get('id'), q.get('idioma') || POR_DEFECTO);
+    });
+  }
+}
+
+/* --- Vista visor ------------------------------------------------------------------------- */
+function pintarVisor(paper, idioma) {
+  const t = T[idioma];
+  const disponibles = Object.keys(paper.idiomas).filter((c) => paper.idiomas[c].disponible);
+  if (!disponibles.includes(idioma)) {
+    // Pidieron un idioma que ese paper no tiene: se abre el que hay, y la URL lo dice.
+    if (!disponibles.length) { pintarLista(idioma); return; }
+    ir(paper.id, disponibles[0], true);
+    return;
+  }
+  document.body.classList.add('leyendo');
+  lista.hidden = true; caja.hidden = false;
+  $('encabezado').hidden = true;
+  $('volver').hidden = false; $('volver').textContent = t.volver;
+  $('volver').href = idioma !== POR_DEFECTO ? `papers?idioma=${idioma}` : 'papers';
+  const titulo = en(paper.titulo, idioma);
+  $('titulo-corto').hidden = false; $('titulo-corto').textContent = titulo;
+  $('titulo-corto').title = titulo;
+  const v = paper.idiomas[idioma].version;
+  $('version').textContent = v ? `${t.tesis} ${v.commit} · ${v.fecha}` : '';
+  const d = $('descargar');
+  d.hidden = false; d.textContent = t.descargar;
+  d.href = `api/papers/${encodeURIComponent(paper.id)}/${idioma}.pdf?descargar=1`;
+  d.title = `${titulo}${v ? ` · ${t.tesis} ${v.commit} · ${v.fecha}` : ''}`;
+  document.title = `${titulo} — Papers`;
+  botonesIdioma(idioma, disponibles, (c) => ir(paper.id, c, true));
+
+  // Cambiar de idioma es abrir otro documento. Se arma un visor nuevo en vez de abrir una pestaña
+  // más dentro del mismo: así no queda una barra de pestañas con los dos idiomas.
+  caja.innerHTML = '';
+  visor = EmbedPDF.init({
+    type: 'container',
+    target: caja,
+    src: `api/papers/${encodeURIComponent(paper.id)}/${idioma}.pdf`,
+    wasmUrl: new URL('estatico/vendor/embedpdf/pdfium.wasm', document.baseURI).href,
+    fontFallback: null,
+    fonts: { ui: null, signature: null },
+    tabBar: 'never',
+    disabledCategories: DESACTIVADO,
+    i18n: { defaultLocale: idioma },
+    theme: {
+      preference: tema(),
+      light: { accent: { primary: '#154473', primaryHover: '#1d5590', primaryActive: '#103457' } },
+      dark: { accent: { primary: '#7fa8d6', primaryHover: '#96b9e0', primaryActive: '#6a93c2',
+        primaryForeground: '#07080b' } },
+    },
+  });
+}
+
+function pintar() {
+  const { id, idioma } = estadoUrl();
+  document.documentElement.lang = idioma;
+  if (!id) { document.title = 'Papers — Taller Etapa 1'; pintarLista(idioma); return; }
+  const paper = info.papers.find((p) => p.id === id);
+  if (!paper) {
+    pintarLista(idioma);
+    aviso(lista, T[idioma].noEsta, T[idioma].noEstaTxt);
+    return;
+  }
+  pintarVisor(paper, idioma);
+}
+
+// El visor sigue al tema del sitio, también cuando se cambia desde otra pestaña.
+addEventListener('tema-cambiado', () => { if (visor) visor.setTheme(tema()); });
+addEventListener('popstate', () => info && pintar());
+
+(async function iniciar() {
+  try {
+    const r = await fetch('api/papers');
+    if (r.status === 401) { location.href = `login?destino=${encodeURIComponent('papers' + location.search)}`; return; }
+    if (!r.ok) throw new Error(r.status);
+    info = await r.json();
+  } catch (e) {
+    lista.hidden = false;
+    const t = T[estadoUrl().idioma];
+    aviso(lista, t.error, t.errorTxt);
+    return;
+  }
+  pintar();
+})();
+</script>
+<script src="estatico/cuenta.js" defer></script>
+<script src="estatico/tema.js" defer></script>
+</body>
+</html>
