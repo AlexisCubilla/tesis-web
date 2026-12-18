@@ -20,6 +20,7 @@ va a consultar más de lo que se va a modificar, conviene.
 | `echarts.min.js` | 5.6.0 | Apache-2.0 (`echarts.LICENSE`) | Todos los gráficos del taller y de la pantalla de análisis |
 | `three.min.js` | r160, build UMD | MIT | El globo del héroe del inicio (`web/orbita3d.js`) |
 | `tierra.png` | — | derivada de dominio público | La textura de ese globo |
+| `embedpdf/` | 2.15.1 (`@embedpdf/snippet`) | MIT (`embedpdf/LICENSE`; PDFium vía `@embedpdf/pdfium`, MIT) | El visor del paper (`web/paper.html`, A21) |
 
 ### `three.min.js`
 
@@ -47,6 +48,18 @@ motivos, y el segundo es el que importa:
 Para regenerarla desde la original hay un bloque de código en el prototipo:
 `web/proto/orbita-3d.html`, función `construirPaleta()` — hace lo mismo en el navegador.
 
+### `embedpdf/`
+
+Son solo los archivos que el visor carga del paquete `@embedpdf/snippet` (su `dist/`): el módulo de
+entrada `embedpdf.js`, los cuatro trozos que importa (`embedpdf-*.js`, `worker-engine-*.js`,
+`direct-engine-*.js`, `browser-*.js`) y `pdfium.wasm`. Los PDF de demostración, los `.d.ts` y el
+resto del paquete se dejan afuera. Los nombres con hash los fija la librería y se importan entre sí
+por ruta relativa, así que al actualizar se reemplaza la carpeta entera, nunca un archivo suelto.
+
+Por defecto la librería baja PDFium y fuentes de jsDelivr y Google Fonts; `web/paper.html` lo apaga
+con `wasmUrl`, `fontFallback: null` y `fonts`. Al actualizar, revisar que esas opciones sigan
+existiendo y abrir `/paper` mirando la pestaña de red: no tiene que salir nada del sitio.
+
 ## Cómo actualizar
 
 ```bash
@@ -56,6 +69,13 @@ curl -sSL -o web/vendor/echarts.min.js \
 
 Cambiando la versión en la URL. Después conviene correr `mise run test` y abrir las tres pantallas:
 la librería se configura desde `web/grafico.js`, que es el único lugar que la conoce.
+
+Para `embedpdf/` (cambiar la versión en las dos líneas y copiar los archivos de la lista de arriba):
+
+```bash
+curl -sSLO https://registry.npmjs.org/@embedpdf/snippet/-/snippet-2.15.1.tgz
+tar xzf snippet-2.15.1.tgz   # deja package/dist/ y package/LICENSE
+```
 
 Para `three.min.js`, leer antes la nota de arriba sobre UMD:
 
@@ -74,5 +94,7 @@ que viaja por la red es bastante menos que lo que se ve acá:
 | `echarts.min.js` | 1.010 KB | 327 KB |
 | `three.min.js` | 654 KB | ~170 KB |
 | `tierra.png` | 20 KB | 20 KB (ya comprimida) |
+| `embedpdf/` (lo que carga el visor, sin `pdfium.wasm`) | 1,8 MB | ~380 KB |
+| `embedpdf/pdfium.wasm` | 4,6 MB | 2,1 MB |
 
 Sin el middleware, ECharts viajaba en 1,03 MB.
