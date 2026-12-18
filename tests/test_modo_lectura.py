@@ -92,6 +92,9 @@ CERRADAS = [
     ("GET", "/api/revision/loquesea/editor"),
     ("GET", "/usuarios"),
     ("GET", "/revision"),
+    ("GET", "/paper"),
+    ("GET", "/api/paper"),
+    ("GET", "/api/paper/en.pdf"),
 ]
 
 
@@ -184,6 +187,9 @@ DE_CUALQUIER_SESION = [
     ("PUT", "/api/nodo/loquesea/evento/1/clasificacion"),
     ("DELETE", "/api/nodo/loquesea/evento/1/clasificacion"),
     ("POST", "/api/usuarios/quien-sea/contrasena"),
+    ("GET", "/paper"),
+    ("GET", "/api/paper"),
+    ("GET", "/api/paper/en.pdf"),
 ]
 
 

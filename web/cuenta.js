@@ -75,6 +75,11 @@
 
   /* --- Con sesión: un avatar, y el resto adentro. ----------------------------------------- */
   function pintarMenu(usuario) {
+    /* El paper es un borrador sin enviar: lo lee cualquiera con cuenta, y sin cuenta la pestaña ni
+       aparece (la ruta igual pide sesión: esto es solo no mostrar una puerta cerrada). Va antes del
+       catálogo para que el orden sea el mismo en todas las pantallas, también en la del catálogo,
+       que trae su pestaña escrita en el HTML. */
+    agregarPestana('paper', 'Paper', 'catalogo');
     if (usuario.rol === 'admin') agregarPestana('catalogo', 'Catálogo');
 
     const caja = document.createElement('div');
@@ -164,11 +169,12 @@
    *  «Usuarios» estuvo acá y se movió al menú del avatar: administrar cuentas no es un destino del
    *  trabajo, y al lado de «Catálogo» le disputaba la atención.
    */
-  function agregarPestana(href, texto) {
+  function agregarPestana(href, texto, antesDe) {
     if (!nav || nav.querySelector(`a[href="${href}"]`)) return;
     const a = document.createElement('a');
     a.href = href;
     a.textContent = texto;
-    nav.appendChild(a);
+    const siguiente = antesDe && nav.querySelector(`a[href="${antesDe}"]`);
+    nav.insertBefore(a, siguiente || null);
   }
 })();

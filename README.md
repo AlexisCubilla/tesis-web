@@ -533,6 +533,22 @@ Mientras diga `(starting)`, el editor puede abrir y morirse a mitad de camino. N
 En desarrollo el Document Server corre **sin firma JWT** (`JWT_ENABLED=false`). Si el del servidor
 la tiene activada, el secreto va en `OO_JWT_SECRETO`.
 
+## El paper
+
+Con sesión, la pestaña **Paper** (`/paper`) muestra el borrador del paper de la Etapa 1 en un visor
+de PDF, en inglés o en español, y lo deja descargar. Sin sesión no aparece: es un borrador sin
+enviar y publicarlo es decisión de los autores (ADR A21).
+
+**No vive en este repo.** El taller lee `docs/paper/manuscrito_ijimai_web.pdf` y
+`manuscrito_ijimai_es_web.pdf` del repo de la tesis, así que para actualizarlo alcanza con traer el
+commit nuevo de la tesis; no hace falta reconstruir la imagen. Son la **versión de lectura**: el
+mismo PDF sin las notas `[PENDIENTE …]` ni los datos de autor de relleno, que arma
+`construir_manuscrito.py` de la tesis (desde su commit `723a3cb`). Con una tesis anterior a ese
+commit la pantalla avisa que el paper todavía no está.
+
+El visor es EmbedPDF, guardado en `web/vendor/embedpdf/` (ver su `LEEME.md`): no pide nada a ningún
+CDN.
+
 ## Estado
 
 La cadena completa (datos → ventaneo → características → filtrado → detección → eventos) anda de punta

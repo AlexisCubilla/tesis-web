@@ -769,3 +769,47 @@ los viejos, hoy se levanta un segundo taller con otra carpeta de datos (README, 
 commit»). Si eso se vuelve frecuente, la salida es una versión de los datos explícita en la raíz
 del árbol, que el usuario elige y que entra en la clave del primer paso; es una decisión de la tesis
 (qué es «la misma corrida»), no solo del taller.
+
+---
+
+## A21 — El paper se lee en el taller, desde la tesis, y solo con cuenta
+
+**Decisión (2026-12-18).** Una pantalla nueva, `/paper`, muestra el borrador del paper de la Etapa 1
+(IJIMAI) con un visor de PDF dentro del sitio, en inglés y en español, con un botón para descargarlo.
+La ve cualquiera con cuenta, de cualquier rol; sin cuenta, ni la pantalla ni el PDF.
+
+**Es una excepción al A18, y a propósito.** El A18 abrió el taller a la lectura para que un tutor o
+un tribunal miren sin darse de alta, y eso sigue igual. El paper es otra cosa: un borrador que no se
+envió, con decisiones abiertas de los autores —si los datos de BIRDS-4 se pueden publicar, el orden
+de autores, la declaración de uso de IA—. Publicarlo es decisión de ellos, no un efecto lateral de
+desplegar el taller. Va en `_LECTURAS_PRIVADAS` como `/paper` y `/api/paper`, y `test_paper.py` y
+`test_modo_lectura.py` fijan que sin sesión dé 303 y 401: por la regla del A18, un GET nuevo nace
+público, así que sacarlo de esa lista lo publicaría sin que nada más avise.
+
+**Se lee del repo de la tesis, no se copia.** `backend/paper.py` sirve
+`docs/paper/manuscrito_ijimai{,_es}_web.pdf` de la tesis montada en `/tesis`, igual que el pipeline.
+Un `git pull` de la tesis actualiza lo que se ve, y no existe una segunda copia que pueda quedar
+vieja. La pantalla dice de qué commit de la tesis salió cada PDF (el último que tocó el archivo, no
+el HEAD). Si el repo de la tesis no tiene el archivo, la pantalla lo dice en vez de fallar.
+
+**Es la versión de lectura, no la que se envía.** El PDF para IJIMAI lleva en rojo las notas
+`[PENDIENTE …]` y datos de autor de relleno. Los autores pidieron verlo sin eso, y un visor no puede
+borrar texto de un PDF ya maquetado, así que la tesis arma un segundo PDF sin ellas (su commit
+`723a3cb`, `a_typst.quitar_pendientes`; el armado falla si sobrevive alguna nota). La pantalla lo
+aclara al lado del botón de descarga. *Consecuencia a tener presente:* quien lea esta versión no ve
+que la declaración de uso de IA y el permiso de los datos siguen pendientes.
+
+**El visor es EmbedPDF 2.15.1, vendorizado.** Lo eligieron los autores. Sigue el A6: el archivo vive
+en `web/vendor/embedpdf/` y no hay CDN ni paso de compilación (es un módulo ES que se importa tal
+cual). Por defecto la librería pide PDFium a jsDelivr y fuentes a jsDelivr y Google Fonts; las
+opciones `wasmUrl`, `fontFallback: null` y `fonts: {ui: null, signature: null}` lo apagan, y se
+verificó en el navegador que no sale ningún pedido fuera del sitio. Se apagan además anotar,
+redactar, formularios, firmas y el panel de comentarios: nada de eso se guardaría en ningún lado.
+
+**Alternativas.** *PDF.js* (el visor de Firefox) hace lo mismo con más historia, pero los autores
+pidieron EmbedPDF. *Mostrar el Markdown como HTML* se lee mejor en un teléfono, pero no es el paper
+maquetado que se va a enviar; se dejó afuera. *Abrir el PDF al público* quedó para cuando los autores
+lo decidan: es sacar dos rutas de `_LECTURAS_PRIVADAS`.
+
+**Peso.** `pdfium.wasm` pesa 4,6 MB, y viaja comprimido por el `GZipMiddleware`. La primera carga del
+visor tarda unos segundos más que el resto del sitio; después queda en la caché del navegador.
