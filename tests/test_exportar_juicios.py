@@ -59,7 +59,7 @@ def test_armar_lleva_rango_revisores_y_secciones(exportar):
         6, "August 26", 3, 237, 337)
     ana, beto = ev["revisores"]
     assert ana["secciones"] == [{"desde": 264, "hasta": 300, "respuesta": "si",
-                                 "comentario": "caída"}]
+                                 "comentario": "caída", "raro_esperado": False}]
     assert (beto["respuesta"], beto["comentario"]) == ("no", "ruido")
     # El grado de cada revisor; quien no tiene cuenta (o no lo tiene cargado) sale con `None`.
     assert (ana["experiencia"], beto["experiencia"]) == (3, None)
@@ -81,3 +81,17 @@ def test_el_archivo_es_json_valido_con_tipos_de_numpy(exportar):
     a = exportar.armar(NODO, CADENA, TABLA, {1: [{"usuario": "ana", "respuesta": "si",
                                                   "comentario": "", "secciones": []}]})
     json.dumps(a)   # `segment` llega como int64 desde pandas
+
+
+def test_la_marca_de_raro_esperado_viaja_en_el_evento_y_en_las_secciones(exportar):
+    """D3 de la tesis. Una fila de antes de la marca —sin la clave— sale como `false`."""
+    juicios = {6: [
+        {"usuario": "ana", "respuesta": "no", "comentario": "eclipse", "raro_esperado": 1,
+         "secciones": [{"id": 1, "desde": 264, "hasta": 300, "respuesta": "no",
+                        "comentario": "", "raro_esperado": 1, "actualizado_en": "x"}]},
+        {"usuario": "beto", "respuesta": "no", "comentario": "", "secciones": []},
+    ]}
+    (ev,) = exportar.armar(NODO, CADENA, TABLA, juicios)["eventos"]
+    ana, beto = ev["revisores"]
+    assert ana["raro_esperado"] is True and ana["secciones"][0]["raro_esperado"] is True
+    assert beto["raro_esperado"] is False

@@ -99,6 +99,12 @@ darla de alta —sin valor por defecto— y el administrador puede cambiar desde
 `.env` quedan «sin indicar» hasta que se lo cargue. Viaja con los juicios que exporta
 `scripts/exportar_juicios.py`, en el campo `experiencia` de cada revisor.
 
+Al clasificar un evento, debajo de la escala hay una casilla: **«Es raro pero esperado: reconozco una
+operación conocida»** (un eclipse, una maniobra, el encendido de una carga). Cada sección tiene la
+suya. No es un sexto punto de la escala sino otro dato: separa un «no» de «no tiene nada raro» de uno
+de «es raro, pero sé qué es». Viaja en la exportación como `raro_esperado`. Es la decisión D3 de la
+tesis (ADR-0020 en el repositorio de la tesis).
+
 > Hace falta una cuenta por persona, no una compartida. No es burocracia: la clasificación de eventos
 > es por revisor, y una cuenta común haría imposible saber quién opinó qué — que es justamente lo que
 > la Etapa 2 necesita poder medir.

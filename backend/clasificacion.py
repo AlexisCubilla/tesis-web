@@ -37,6 +37,13 @@ revisor ve puede ocupar solo una parte. Una sección es un rango de mediciones D
 su propia respuesta en la misma escala y su propio comentario; la respuesta del evento queda como
 el veredicto de conjunto. Ver `agregar_seccion` por qué viven en tabla aparte y qué se valida.
 
+**«Raro pero esperado» es otro eje, no un punto de la escala** (D3 de la tesis). Un «no» junta dos
+juicios distintos: «esto no tiene nada de raro» y «esto es raro, pero es una operación conocida» —un
+eclipse, una conmutación de cargas—. La escala dice cuánto se cree que el evento es anómalo; la marca
+`raro_esperado` dice si el revisor reconoce ahí una operación conocida. Va aparte, como casilla, para
+no romper el `valor` de la escala, que es lo único que da orden (ver la opción B descartada en D3).
+Está en la respuesta del evento y en cada sección, porque las secciones mandan sobre el evento.
+
 **Los dos borrados que sí existen, y quién los decide.** `retirar()` es una persona sacando su
 propia respuesta —la clave incluye al usuario, así que nadie toca la de otro—. `borrar_de()` es la
 rama entera yéndose, con el 409 de por medio. Lo que NO borra nada es dar de baja una cuenta: ahí
@@ -89,6 +96,7 @@ CREATE TABLE IF NOT EXISTS clasificaciones (
     usuario       TEXT NOT NULL,
     respuesta     TEXT,
     comentario    TEXT NOT NULL DEFAULT '',
+    raro_esperado INTEGER NOT NULL DEFAULT 0,
     creado_en     TEXT NOT NULL,
     actualizado_en TEXT NOT NULL,
     PRIMARY KEY (nodo, event_id, usuario)
@@ -107,6 +115,7 @@ CREATE TABLE IF NOT EXISTS secciones (
     hasta         INTEGER NOT NULL,
     respuesta     TEXT,
     comentario    TEXT NOT NULL DEFAULT '',
+    raro_esperado INTEGER NOT NULL DEFAULT 0,
     creado_en     TEXT NOT NULL,
     actualizado_en TEXT NOT NULL
 );
@@ -195,6 +204,30 @@ def _migrar_respuesta_opcional(con: sqlite3.Connection) -> bool:
     return True
 
 
+def _migrar_raro_esperado(con: sqlite3.Connection) -> list[str]:
+    """Agrega la columna `raro_esperado` a las dos tablas, si la base viene de antes (D3).
+
+    Con `ADD COLUMN ... NOT NULL DEFAULT 0` las filas que ya estaban quedan en 0, que es lo que
+    significan: nadie les preguntó, así que nadie tildó la casilla. Es la única lectura posible y
+    por eso no hace falta un tercer estado.
+
+    VA DESPUÉS DE `_migrar_respuesta_opcional`, y el orden importa: esa recrea `clasificaciones` con
+    una lista de columnas fija, sin esta. Si corriera después, se la llevaría.
+
+    Idempotente: pregunta qué columnas hay antes de tocar nada, como las otras dos.
+    """
+    agregadas = []
+    for tabla in ("clasificaciones", "secciones"):
+        hay = {f["name"] for f in con.execute(f"PRAGMA table_info({tabla})")}
+        if "raro_esperado" not in hay:
+            con.execute(
+                f"ALTER TABLE {tabla} ADD COLUMN raro_esperado INTEGER NOT NULL DEFAULT 0")
+            agregadas.append(tabla)
+    if agregadas:
+        con.commit()
+    return agregadas
+
+
 def _ahora() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
@@ -209,6 +242,7 @@ def preparar() -> sqlite3.Connection:
     _con.executescript(ESQUEMA)
     _migrar(_con)
     _migrar_respuesta_opcional(_con)
+    _migrar_raro_esperado(_con)     # después de la anterior: ver su docstring
     return _con
 
 
@@ -222,6 +256,7 @@ def guardar(
     usuario: str,
     respuesta: str | None,
     comentario: str = "",
+    raro_esperado: bool = False,
 ) -> dict:
     """Registra (o corrige) lo que una persona anotó sobre un evento.
 
@@ -235,24 +270,30 @@ def guardar(
 
     Una nota NO es una decisión, y eso vale para las cuentas: `resumen_nodo` la deja afuera. Ver ahí
     por qué, que es el mismo motivo por el que la escala no tiene opción premarcada.
+
+    `raro_esperado` sola también alcanza para que la fila exista: «esto es una operación conocida»
+    es un registro aunque todavía no se haya elegido un punto de la escala.
     """
     if respuesta is not None and respuesta not in CODIGOS:
         raise ValueError(f"Respuesta desconocida: {respuesta!r}")
     comentario = (comentario or "").strip()[:MAX_COMENTARIO]
-    if respuesta is None and not comentario:
-        raise ValueError("Hace falta una respuesta o un comentario")
+    raro = 1 if raro_esperado else 0
+    if respuesta is None and not comentario and not raro:
+        raise ValueError("Hace falta una respuesta, un comentario o la marca de raro pero esperado")
     ahora = _ahora()
     con = conexion()
     with _lock:
         con.execute(
             """INSERT INTO clasificaciones
-                 (nodo, event_id, usuario, respuesta, comentario, creado_en, actualizado_en)
-               VALUES (?, ?, ?, ?, ?, ?, ?)
+                 (nodo, event_id, usuario, respuesta, comentario, raro_esperado,
+                  creado_en, actualizado_en)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                ON CONFLICT(nodo, event_id, usuario) DO UPDATE SET
                  respuesta = excluded.respuesta,
                  comentario = excluded.comentario,
+                 raro_esperado = excluded.raro_esperado,
                  actualizado_en = excluded.actualizado_en""",
-            (nodo, int(event_id), usuario, respuesta, comentario, ahora, ahora),
+            (nodo, int(event_id), usuario, respuesta, comentario, raro, ahora, ahora),
         )
         con.commit()
     return mia(nodo, int(event_id), usuario) or {}
@@ -312,7 +353,7 @@ def del_nodo(nodo: str, usuario: str) -> dict[int, dict]:
 def de_evento(nodo: str, event_id: int) -> list[dict]:
     """Todas las respuestas sobre un evento, de todos los revisores. Base de los reportes."""
     filas = conexion().execute(
-        """SELECT usuario, respuesta, comentario, creado_en, actualizado_en
+        """SELECT usuario, respuesta, comentario, raro_esperado, creado_en, actualizado_en
            FROM clasificaciones WHERE nodo = ? AND event_id = ? ORDER BY usuario""",
         (nodo, int(event_id)),
     ).fetchall()
@@ -370,6 +411,7 @@ def agregar_seccion(
     limites: tuple[int, int],
     respuesta: str | None = None,
     comentario: str = "",
+    raro_esperado: bool = False,
 ) -> dict:
     """Marca un rango del evento como sección. `limites` es el `(start, end)` del evento.
 
@@ -389,10 +431,11 @@ def agregar_seccion(
         _validar_seccion(con, nodo, event_id, usuario, desde, hasta, limites, respuesta)
         cur = con.execute(
             """INSERT INTO secciones
-                 (nodo, event_id, usuario, desde, hasta, respuesta, comentario,
+                 (nodo, event_id, usuario, desde, hasta, respuesta, comentario, raro_esperado,
                   creado_en, actualizado_en)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-            (nodo, event_id, usuario, desde, hasta, respuesta, comentario, ahora, ahora),
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (nodo, event_id, usuario, desde, hasta, respuesta, comentario,
+             1 if raro_esperado else 0, ahora, ahora),
         )
         con.commit()
     return _seccion(cur.lastrowid)
@@ -408,6 +451,7 @@ def editar_seccion(
     limites: tuple[int, int],
     respuesta: str | None = None,
     comentario: str = "",
+    raro_esperado: bool = False,
 ) -> dict | None:
     """Corrige rango, respuesta y comentario de una sección propia. `None` si no es tuya o no existe.
 
@@ -422,9 +466,9 @@ def editar_seccion(
                          excepto=int(seccion_id))
         cur = con.execute(
             """UPDATE secciones SET desde = ?, hasta = ?, respuesta = ?, comentario = ?,
-                                    actualizado_en = ?
+                                    raro_esperado = ?, actualizado_en = ?
                WHERE id = ? AND nodo = ? AND event_id = ? AND usuario = ?""",
-            (desde, hasta, respuesta, comentario, _ahora(),
+            (desde, hasta, respuesta, comentario, 1 if raro_esperado else 0, _ahora(),
              int(seccion_id), nodo, event_id, usuario),
         )
         con.commit()
@@ -476,7 +520,8 @@ def resumen_nodo(nodo: str) -> dict:
     reparto = {f["respuesta"]: int(f["n"]) for f in filas}
     otros = conexion().execute(
         """SELECT COUNT(DISTINCT usuario) AS revisores,
-                  SUM(CASE WHEN respuesta IS NULL THEN 1 ELSE 0 END) AS notas
+                  SUM(CASE WHEN respuesta IS NULL THEN 1 ELSE 0 END) AS notas,
+                  SUM(raro_esperado) AS raros
              FROM clasificaciones WHERE nodo = ?""",
         (nodo,),
     ).fetchone()
@@ -485,6 +530,9 @@ def resumen_nodo(nodo: str) -> dict:
         "reparto": reparto,
         "revisores": int(otros["revisores"]),
         "notas": int(otros["notas"] or 0),
+        # Cuántas respuestas de evento llevan la marca de raro pero esperado (D3), con o sin
+        # decisión. Aparte del reparto: es otro eje, no una opción más de la escala.
+        "raro_esperado": int(otros["raros"] or 0),
     }
 
 
@@ -513,7 +561,8 @@ def catalogado() -> dict[str, dict]:
     """
     con = conexion()
     filas = con.execute(
-        """SELECT nodo, event_id, usuario, respuesta, comentario, creado_en, actualizado_en
+        """SELECT nodo, event_id, usuario, respuesta, comentario, raro_esperado,
+                  creado_en, actualizado_en
              FROM clasificaciones ORDER BY nodo, event_id, usuario"""
     ).fetchall()
     por_nodo: dict[str, dict] = {}
@@ -527,14 +576,16 @@ def catalogado() -> dict[str, dict]:
         clave = (s["nodo"], s["event_id"], s["usuario"])
         if clave not in por_clave:
             r = {"nodo": s["nodo"], "event_id": s["event_id"], "usuario": s["usuario"],
-                 "respuesta": None, "comentario": "", "creado_en": s["creado_en"],
+                 "respuesta": None, "comentario": "", "raro_esperado": 0,
+                 "creado_en": s["creado_en"],
                  "actualizado_en": s["actualizado_en"], "secciones": []}
             lista = por_nodo.setdefault(s["nodo"], {}).setdefault(s["event_id"], [])
             lista.append(r)
             lista.sort(key=lambda x: x["usuario"])
             por_clave[clave] = r
         por_clave[clave]["secciones"].append(
-            {k: s[k] for k in ("id", "desde", "hasta", "respuesta", "comentario", "actualizado_en")})
+            {k: s[k] for k in ("id", "desde", "hasta", "respuesta", "comentario", "raro_esperado",
+                               "actualizado_en")})
     return por_nodo
 
 

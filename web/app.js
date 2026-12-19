@@ -1551,8 +1551,14 @@ function marcaClasificacion(id) {
   const n = misSecciones(id).length;
   const secc = n ? ` <span class="tenue" title="${T('Secciones marcadas dentro del evento', 'Sections marked inside the event')}">· ${n} ${
     n === 1 ? T('sección', 'section') : T('secciones', 'sections')}</span>` : '';
+  // «Raro pero esperado» (D3) también va como agregado: es otro eje, no cambia si está clasificado.
+  const raro = mia && mia.raro_esperado ? ` <span class="tenue" title="${T('Marcado como raro pero esperado (operación conocida)',
+    'Marked as rare but expected (known operation)')}">· ${T('esperado', 'expected')}</span>` : '';
   if (mia && mia.respuesta) {
-    return `<span class="marca-clas si" title="${mia.comentario ? T('Con comentario', 'With comment') : T('Sin comentario', 'No comment')}">${etiquetaEscala(mia.respuesta)}${mia.comentario ? ' ✎' : ''}</span>${secc}`;
+    return `<span class="marca-clas si" title="${mia.comentario ? T('Con comentario', 'With comment') : T('Sin comentario', 'No comment')}">${etiquetaEscala(mia.respuesta)}${mia.comentario ? ' ✎' : ''}</span>${raro}${secc}`;
+  }
+  if (mia && mia.raro_esperado) {
+    return `<span class="marca-clas pendiente">${T('sin clasificar', 'unclassified')}${mia.comentario ? ' ✎' : ''}</span>${raro}${secc}`;
   }
   if (mia && mia.comentario) {
     return `<span class="marca-clas pendiente" title="${T('Con una nota, sin decisión', 'With a note, no decision')}">${T('sin clasificar', 'unclassified')} ✎</span>${secc}`;
@@ -2073,12 +2079,14 @@ async function abrirDialogoEvento(id, recorrido, comoSeLlama = 'tabla') {
     if (!form) return;
     const elegida = form.querySelector('input[name="respuesta"]:checked');
     const comentario = form.querySelector('#comentario').value;
+    const raro = form.querySelector('#raro-esperado').checked;
     const mia = miRespuesta(actual);
     const igual = mia && mia.respuesta === (elegida && elegida.value)
-                      && (mia.comentario || '') === comentario;
-    if (!elegida && !comentario.trim()) { BORRADORES.delete(actual); return; }
+                      && (mia.comentario || '') === comentario
+                      && !!mia.raro_esperado === raro;
+    if (!elegida && !comentario.trim() && !raro) { BORRADORES.delete(actual); return; }
     if (igual) { BORRADORES.delete(actual); return; }
-    BORRADORES.set(actual, { respuesta: elegida ? elegida.value : null, comentario });
+    BORRADORES.set(actual, { respuesta: elegida ? elegida.value : null, comentario, raro_esperado: raro });
   }
 
   async function irA(otro) {
@@ -2127,6 +2135,7 @@ async function abrirDialogoEvento(id, recorrido, comoSeLlama = 'tabla') {
     // El borrador manda sobre lo guardado: es lo último que la persona escribió.
     const puesta = borrador ? borrador.respuesta : (mia ? mia.respuesta : null);
     const comentario = borrador ? borrador.comentario : (mia ? (mia.comentario || '') : '');
+    const raroPuesto = borrador ? !!borrador.raro_esperado : !!(mia && mia.raro_esperado);
 
     const i = orden.indexOf(id);
     const anterior = i > 0 ? orden[i - 1] : null;
@@ -2167,6 +2176,14 @@ async function abrirDialogoEvento(id, recorrido, comoSeLlama = 'tabla') {
           <div class="escala">${C.escala.map((o) => `
             <label><input type="radio" name="respuesta" value="${o.codigo}"
               ${puesta === o.codigo ? 'checked' : ''}>${o.etiqueta}</label>`).join('')}</div>
+          <!-- RARO PERO ESPERADO (D3 de la tesis): otro eje, no un sexto punto de la escala. La
+               escala dice cuánto se cree que es anómalo; esto, si se reconoce una operación
+               conocida. Un «No» junta los dos casos, y sin esta marca no se pueden separar. -->
+          <label class="raro-esperado">
+            <input type="checkbox" id="raro-esperado" ${raroPuesto ? 'checked' : ''}>
+            <span>${T('Es raro pero esperado: reconozco una operación conocida (eclipse, maniobra, encendido de una carga…)',
+                      'It is rare but expected: I recognize a known operation (eclipse, manoeuvre, switching a load on…)')}</span>
+          </label>
           <textarea id="comentario" placeholder="${T('Comentarios (opcional): qué viste, con qué lo compararías, qué te haría dudar.',
             'Comments (optional): what you saw, what you would compare it with, what would make you doubt.')}"
             maxlength="4000">${esc(comentario)}</textarea>
@@ -2269,12 +2286,17 @@ async function abrirDialogoEvento(id, recorrido, comoSeLlama = 'tabla') {
           /* El comentario NO se borra: si había texto, queda como nota sin decisión. Retirar es
              quitar el juicio, no tirar lo que la persona escribió; y ahora hay dónde guardarlo. */
           const nota = dlg.querySelector('#comentario').value.trim();
+          // La marca de raro pero esperado tampoco se tira: es un dato aparte de la decisión.
+          const raro = dlg.querySelector('#raro-esperado').checked;
           if (estado) {
             estado.textContent = nota
               ? T('Decisión retirada. El comentario queda como nota.', 'Decision withdrawn. The comment stays as a note.')
-              : T('Retirada: el evento quedó sin clasificar.', 'Withdrawn: the event is now unclassified.');
+              : raro
+                ? T('Decisión retirada. La marca de raro pero esperado queda guardada.',
+                    'Decision withdrawn. The rare-but-expected mark stays saved.')
+                : T('Retirada: el evento quedó sin clasificar.', 'Withdrawn: the event is now unclassified.');
           }
-          if (nota) await guardar({ silencioso: true });
+          if (nota || raro) await guardar({ silencioso: true });
         } catch (err) {
           // Se vuelve a marcar: la pantalla no puede quedar diciendo que no hay respuesta cuando en
           // la base sigue habiendo una.
@@ -2341,13 +2363,33 @@ async function abrirDialogoEvento(id, recorrido, comoSeLlama = 'tabla') {
 
       const respuesta = elegida ? elegida.value : null;
       const texto = caja.value;
+      const raro = dlg.querySelector('#raro-esperado').checked;
       /* SIN DECISIÓN Y SIN TEXTO no hay nada que registrar. El backend rechaza esa fila —no sería
          el registro de nada— así que acá se sale antes en vez de provocar un error que la persona
          no causó: pasa cada vez que se abre un evento nuevo y no se toca nada. */
-      if (!respuesta && !texto.trim()) return true;
+      if (!respuesta && !texto.trim() && !raro) {
+        /* Destildar la marca en una fila que solo tenía la marca la deja vacía, y el backend no
+           acepta una fila vacía: se retira, igual que desmarcar la escala. Solo en ese caso —la
+           fila guardada tenía la marca—, para no cambiar qué pasa con las notas que se vacían. */
+        const ya = miRespuesta(id);
+        if (ya && ya.raro_esperado) {
+          try {
+            await api(`api/nodo/${clave}/evento/${id}/clasificacion`, { method: 'DELETE' });
+            delete C.mias[String(id)];
+            refrescarMarca(id);
+            pintarAvanceClasificacion((_tablaEventos && _tablaEventos.filas || []).length);
+            if (!silencioso && estado) estado.textContent = T('Sin marcar.', 'Unmarked.');
+          } catch (err) {
+            if (estado) estado.textContent = T(`No se pudo guardar: ${err.message}`, `Could not save: ${err.message}`);
+            return false;
+          }
+        }
+        return true;
+      }
 
       const ya = miRespuesta(id);
-      if (ya && (ya.respuesta || null) === respuesta && (ya.comentario || '') === texto) {
+      if (ya && (ya.respuesta || null) === respuesta && (ya.comentario || '') === texto
+          && !!ya.raro_esperado === raro) {
         return true;    // nada cambió: no se molesta al servidor ni se parpadea el estado
       }
       if (!silencioso && estado) estado.textContent = T('Guardando…', 'Saving…');
@@ -2355,7 +2397,7 @@ async function abrirDialogoEvento(id, recorrido, comoSeLlama = 'tabla') {
         const guardada = await api(`api/nodo/${clave}/evento/${id}/clasificacion`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ respuesta, comentario: texto }),
+          body: JSON.stringify({ respuesta, comentario: texto, raro_esperado: raro }),
         });
         C.mias[String(id)] = guardada;
         BORRADORES.delete(id);
@@ -2393,6 +2435,10 @@ async function abrirDialogoEvento(id, recorrido, comoSeLlama = 'tabla') {
        alguien»— y se guarda como tal: la fila queda con `respuesta` en NULL. Antes la API pedía las
        dos cosas juntas, así que ese texto vivía en un borrador en memoria y se perdía al recargar
        la página, que es lo que se venía a arreglar. */
+    // Tildar o destildar la marca guarda en el acto, como elegir un punto de la escala.
+    const casillaRaro = dlg.querySelector('#raro-esperado');
+    if (casillaRaro) casillaRaro.addEventListener('change', () => guardar());
+
     const caja = dlg.querySelector('#comentario');
     if (caja) {
       let reloj = null;
@@ -2479,6 +2525,9 @@ async function abrirDialogoEvento(id, recorrido, comoSeLlama = 'tabla') {
           <option value="">${T('— sin decisión —', '— no decision —')}</option>
           ${C.escala.map((o) => `<option value="${o.codigo}">${esc(o.etiqueta)}</option>`).join('')}
         </select>
+        <label class="s-raro" title="${T('Raro pero esperado: reconozco una operación conocida en esta sección',
+                                         'Rare but expected: I recognize a known operation in this section')}">
+          <input type="checkbox" class="s-raro-c">${T('esperado', 'expected')}</label>
         <input type="text" class="s-com" maxlength="4000" placeholder="${T('Comentario (opcional)', 'Comment (optional)')}"
                aria-label="${T(`Comentario de la sección #${k + 1}`, `Comment for section #${k + 1}`)}">
         <button type="button" class="boton plano s-quitar" title="${T('Quitar la sección', 'Remove the section')}"
@@ -2490,6 +2539,8 @@ async function abrirDialogoEvento(id, recorrido, comoSeLlama = 'tabla') {
       iH.value = s.hasta;
       f.querySelector('.s-resp').value = s.respuesta || '';
       f.querySelector('.s-com').value = s.comentario || '';
+      f.querySelector('.s-raro-c').checked = !!s.raro_esperado;
+      f.querySelector('.s-raro-c').addEventListener('change', () => guardarSeccion(s.id));
 
       iD.addEventListener('change', () => guardarSeccion(s.id));
       iH.addEventListener('change', () => guardarSeccion(s.id));
@@ -2569,10 +2620,12 @@ async function abrirDialogoEvento(id, recorrido, comoSeLlama = 'tabla') {
         hasta: parseInt(f.querySelector('.s-hasta').value, 10),
         respuesta: f.querySelector('.s-resp').value || null,
         comentario: f.querySelector('.s-com').value,
+        raro_esperado: f.querySelector('.s-raro-c').checked,
       };
       if (pedido.desde === ya.desde && pedido.hasta === ya.hasta
           && pedido.respuesta === (ya.respuesta || null)
-          && pedido.comentario === (ya.comentario || '')) return true;
+          && pedido.comentario === (ya.comentario || '')
+          && pedido.raro_esperado === !!ya.raro_esperado) return true;
       const movida = pedido.desde !== ya.desde || pedido.hasta !== ya.hasta;
       estadoSecc(T('Guardando…', 'Saving…'));
       try {

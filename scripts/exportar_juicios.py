@@ -14,6 +14,10 @@ Es el que tiene la cuenta al exportar, no al responder: si el administrador lo c
 siguiente lleva el corregido. Es un campo agregado, no cambiado: quien lee `juicios-taller/1` sin
 conocerlo sigue funcionando.
 
+CON LA MARCA DE RARO PERO ESPERADO (D3 de la tesis): `raro_esperado`, `true` si el revisor la tildó,
+en la respuesta del evento y en cada sección. Agregado también: un archivo sin el campo se lee como
+`false` del otro lado, que es lo que significa —a nadie se le había preguntado—.
+
 QUIÉN DIJO QUÉ VA CON NOMBRE. Es el mismo dato que ve el administrador en el catálogo; quien corre
 esto es quien prepara las etiquetas, no un revisor cuya independencia haya que cuidar.
 
@@ -84,9 +88,11 @@ def armar(nodo: dict, cadena: list[dict], tabla_eventos, juicios_por_evento: dic
                     "experiencia": experiencia.get(r["usuario"]),
                     "respuesta": r["respuesta"],
                     "comentario": r["comentario"],
+                    "raro_esperado": bool(r.get("raro_esperado")),
                     "secciones": [
                         {"desde": int(s["desde"]), "hasta": int(s["hasta"]),
-                         "respuesta": s["respuesta"], "comentario": s["comentario"]}
+                         "respuesta": s["respuesta"], "comentario": s["comentario"],
+                         "raro_esperado": bool(s.get("raro_esperado"))}
                         for s in r.get("secciones", [])
                     ],
                 }

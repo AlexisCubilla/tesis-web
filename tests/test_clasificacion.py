@@ -256,8 +256,9 @@ def test_la_migracion_quita_las_columnas_viejas_y_conserva_las_filas(clasificaci
 
     con = clasificacion.preparar()
     columnas = [f["name"] for f in con.execute("PRAGMA table_info(clasificaciones)")]
+    # `raro_esperado` (D3) queda al final: `ADD COLUMN` la agrega ahí en una base que ya existía.
     assert columnas == ["nodo", "event_id", "usuario", "respuesta", "comentario",
-                        "creado_en", "actualizado_en"]
+                        "creado_en", "actualizado_en", "raro_esperado"]
 
     mia = clasificacion.mia("nodoV", 3, "ana")
     assert mia["respuesta"] == "si"
@@ -558,3 +559,113 @@ def test_secciones_sin_respuesta_de_conjunto_aparecen_en_el_catalogo(clasificaci
     assert [(r["usuario"], r["respuesta"]) for r in filas] == [("ana", None), ("beto", "no")]
     assert len(filas[0]["secciones"]) == 1
     assert clasificacion.revisores() == ["ana", "beto"]
+
+
+# --- raro pero esperado (D3 de la tesis) ------------------------------------------------------
+#
+# Una marca aparte de la escala: «esto es raro, pero es una operación conocida». Lo que hay que
+# afirmar: que viaja con la respuesta y con cada sección, que no toca la escala ni el reparto, y que
+# una base anterior la recibe sin perder nada.
+
+def test_raro_esperado_arranca_apagada_y_se_guarda_con_la_respuesta(clasificacion):
+    clasificacion.guardar("nodoA", 7, "ana", "no")
+    assert clasificacion.mia("nodoA", 7, "ana")["raro_esperado"] == 0
+    clasificacion.guardar("nodoA", 7, "ana", "no", "entrada a eclipse", raro_esperado=True)
+    mia = clasificacion.mia("nodoA", 7, "ana")
+    assert (mia["respuesta"], mia["raro_esperado"]) == ("no", 1)
+
+
+def test_destildar_raro_esperado_la_apaga(clasificacion):
+    clasificacion.guardar("nodoA", 7, "ana", "no", raro_esperado=True)
+    clasificacion.guardar("nodoA", 7, "ana", "no", raro_esperado=False)
+    assert clasificacion.mia("nodoA", 7, "ana")["raro_esperado"] == 0
+
+
+def test_raro_esperado_sola_alcanza_para_registrar(clasificacion):
+    """Reconocer la operación es un dato aunque todavía no se haya elegido un punto de la escala."""
+    clasificacion.guardar("nodoA", 7, "ana", None, raro_esperado=True)
+    mia = clasificacion.mia("nodoA", 7, "ana")
+    assert (mia["respuesta"], mia["comentario"], mia["raro_esperado"]) == (None, "", 1)
+
+
+def test_raro_esperado_no_entra_al_reparto_pero_se_cuenta_aparte(clasificacion):
+    clasificacion.guardar("nodoA", 7, "ana", "no", raro_esperado=True)
+    clasificacion.guardar("nodoA", 8, "ana", "no")
+    clasificacion.guardar("nodoA", 9, "ana", None, raro_esperado=True)
+    r = clasificacion.resumen_nodo("nodoA")
+    assert r["reparto"] == {"no": 2} and r["total"] == 2
+    assert r["raro_esperado"] == 2
+
+
+def test_una_seccion_lleva_su_propia_marca(clasificacion):
+    s = clasificacion.agregar_seccion("nodoA", 7, "ana", 120, 140, LIM, "no", raro_esperado=True)
+    assert s["raro_esperado"] == 1
+    e = clasificacion.editar_seccion(s["id"], "nodoA", 7, "ana", 120, 140, LIM, "no")
+    assert e["raro_esperado"] == 0
+
+
+def test_el_catalogo_trae_la_marca_del_evento_y_de_las_secciones(clasificacion):
+    clasificacion.guardar("nodoA", 7, "ana", "no", raro_esperado=True)
+    clasificacion.agregar_seccion("nodoA", 7, "ana", 120, 140, LIM, "si", raro_esperado=True)
+    clasificacion.agregar_seccion("nodoB", 3, "beto", 120, 140, LIM, "si")
+    (fila,) = clasificacion.catalogado()["nodoA"][7]
+    assert fila["raro_esperado"] == 1
+    assert fila["secciones"][0]["raro_esperado"] == 1
+    # Sin respuesta de conjunto, la fila que se arma desde las secciones sale apagada.
+    (solo_secc,) = clasificacion.catalogado()["nodoB"][3]
+    assert solo_secc["raro_esperado"] == 0
+
+
+def test_la_migracion_agrega_raro_esperado_sin_perder_filas(clasificacion, tmp_path):
+    """Una base de antes de D3: las dos tablas ganan la columna, en 0, y lo que había sigue ahí.
+
+    La base vieja además tiene `respuesta` obligatoria, para cubrir el orden de las migraciones:
+    la de nulos recrea la tabla con una lista de columnas fija, y tiene que correr antes.
+    """
+    import sqlite3
+
+    base = tmp_path / "revision" / "clasificacion.sqlite"
+    base.parent.mkdir(parents=True, exist_ok=True)
+    clasificacion.conexion().close()
+    clasificacion._con = None
+    base.unlink(missing_ok=True)
+
+    vieja = sqlite3.connect(base)
+    vieja.executescript("""
+        CREATE TABLE clasificaciones (
+            nodo TEXT NOT NULL, event_id INTEGER NOT NULL, usuario TEXT NOT NULL,
+            respuesta TEXT NOT NULL, comentario TEXT NOT NULL DEFAULT '',
+            creado_en TEXT NOT NULL, actualizado_en TEXT NOT NULL,
+            PRIMARY KEY (nodo, event_id, usuario));
+        CREATE TABLE secciones (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, nodo TEXT NOT NULL, event_id INTEGER NOT NULL,
+            usuario TEXT NOT NULL, desde INTEGER NOT NULL, hasta INTEGER NOT NULL, respuesta TEXT,
+            comentario TEXT NOT NULL DEFAULT '', creado_en TEXT NOT NULL,
+            actualizado_en TEXT NOT NULL);
+    """)
+    vieja.execute("INSERT INTO clasificaciones VALUES ('nodoV', 3, 'ana', 'no', 'ya estaba',"
+                  " '2026-01-01T00:00:00+00:00', '2026-01-01T00:00:00+00:00')")
+    vieja.execute("INSERT INTO secciones (nodo, event_id, usuario, desde, hasta, respuesta,"
+                  " comentario, creado_en, actualizado_en) VALUES ('nodoV', 3, 'ana', 120, 140,"
+                  " 'si', '', '2026-01-01T00:00:00+00:00', '2026-01-01T00:00:00+00:00')")
+    vieja.commit()
+    vieja.close()
+
+    con = clasificacion.preparar()
+    for tabla in ("clasificaciones", "secciones"):
+        cols = {f["name"] for f in con.execute(f"PRAGMA table_info({tabla})")}
+        assert "raro_esperado" in cols, tabla
+
+    fila = clasificacion.mia("nodoV", 3, "ana")
+    assert (fila["respuesta"], fila["comentario"], fila["raro_esperado"]) == ("no", "ya estaba", 0)
+    (secc,) = clasificacion.secciones_del_nodo("nodoV", "ana")[3]
+    assert (secc["respuesta"], secc["raro_esperado"]) == ("si", 0)
+
+    clasificacion.guardar("nodoV", 3, "ana", "no", raro_esperado=True)
+    assert clasificacion.mia("nodoV", 3, "ana")["raro_esperado"] == 1
+
+
+def test_la_migracion_de_raro_esperado_no_se_queja_en_una_base_al_dia(clasificacion):
+    con = clasificacion.conexion()
+    assert clasificacion._migrar_raro_esperado(con) == []
+    assert clasificacion._migrar_raro_esperado(con) == []

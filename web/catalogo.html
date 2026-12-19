@@ -69,6 +69,9 @@ catch (e) { document.documentElement.dataset.tema = 'oscuro'; }
   .voto.cero b { color: var(--texto-2); }
   /* Una nota sin decisión: en cursiva y apagada, porque no es una respuesta a la pregunta. */
   .voto.nota b { color: var(--texto-3); font-style: italic; font-weight: 400; }
+  /* «Raro pero esperado» (D3): una etiqueta chica al lado de la respuesta, no un color de voto. */
+  .esperado { font-size: .7rem; padding: 0 5px; border: 1px solid var(--borde-fuerte);
+    border-radius: 3px; color: var(--texto-2); }
   .com { display: block; color: var(--texto-2); font-size: .78rem; margin-top: 3px;
     padding-left: 2px; border-left: 2px solid var(--borde); padding-left: 7px; }
 
@@ -256,6 +259,7 @@ function pintarSecciones(secciones, e) {
     <span class="secc ${signo(valorDe(s.respuesta))}">#${k + 1}
       <span class="r">${s.desde}–${s.hasta}</span>
       <b>${s.respuesta ? esc(etiqueta(s.respuesta)) : t('sin decidir', 'undecided')}</b>${
+      s.raro_esperado ? ` <span class="esperado">${t('esperado', 'expected')}</span>` : ''}${
       s.comentario ? ` · ${esc(s.comentario)}` : ''}</span>`).join('');
 }
 
@@ -322,7 +326,9 @@ function pintarRama(r) {
           <td>${e.respuestas.map((v) => `
             <span class="voto ${signo(v.valor)}">
               <span class="q">${esc(v.usuario)}:</span> <b>${
-                v.respuesta ? esc(etiqueta(v.respuesta)) : t('sin decidir', 'undecided')}</b>
+                v.respuesta ? esc(etiqueta(v.respuesta)) : t('sin decidir', 'undecided')}</b>${
+                v.raro_esperado ? ` <span class="esperado" title="${t('Raro pero esperado: reconoce una operación conocida',
+                  'Rare but expected: recognizes a known operation')}">${t('esperado', 'expected')}</span>` : ''}
             </span>${v.comentario ? `<span class="com">${esc(v.comentario)}</span>` : ''}${
             pintarSecciones(v.secciones, e)}`).join('')}
           </td>

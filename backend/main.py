@@ -70,6 +70,8 @@ class PeticionClasificacion(BaseModel):
     #: `None` es una nota sin decisión: comentario escrito sobre un evento que todavía no se juzgó.
     respuesta: str | None = None
     comentario: str = ""
+    #: «Es raro pero esperado (operación conocida)», D3 de la tesis. Independiente de la escala.
+    raro_esperado: bool = False
 
 
 class PeticionSeccion(BaseModel):
@@ -78,6 +80,7 @@ class PeticionSeccion(BaseModel):
     hasta: int
     respuesta: str | None = None
     comentario: str = ""
+    raro_esperado: bool = False
 
 
 # --------------------------------------------------------------------------------------
@@ -1150,6 +1153,7 @@ def get_catalogado(request: Request):
                 "respuestas": [
                     {"usuario": r["usuario"], "respuesta": r["respuesta"],
                      "valor": valores.get(r["respuesta"]), "comentario": r["comentario"],
+                     "raro_esperado": bool(r.get("raro_esperado")),
                      "actualizado_en": r["actualizado_en"],
                      "secciones": r.get("secciones", [])}
                     for r in respuestas
@@ -1857,7 +1861,8 @@ def put_clasificacion(clave: str, event_id: int, pet: PeticionClasificacion, req
     _exigir_evento(clave, event_id)
     try:
         return clasificacion.guardar(
-            clave, event_id, usuario["nombre"], pet.respuesta, pet.comentario
+            clave, event_id, usuario["nombre"], pet.respuesta, pet.comentario,
+            pet.raro_esperado,
         )
     except ValueError as e:
         raise HTTPException(400, str(e))
@@ -1892,7 +1897,7 @@ def post_seccion(clave: str, event_id: int, pet: PeticionSeccion, request: Reque
     try:
         return clasificacion.agregar_seccion(
             clave, event_id, usuario["nombre"], pet.desde, pet.hasta, limites,
-            pet.respuesta, pet.comentario,
+            pet.respuesta, pet.comentario, pet.raro_esperado,
         )
     except ValueError as e:
         raise HTTPException(400, str(e))
@@ -1907,7 +1912,7 @@ def put_seccion(clave: str, event_id: int, seccion_id: int, pet: PeticionSeccion
     try:
         hecha = clasificacion.editar_seccion(
             seccion_id, clave, event_id, usuario["nombre"], pet.desde, pet.hasta, limites,
-            pet.respuesta, pet.comentario,
+            pet.respuesta, pet.comentario, pet.raro_esperado,
         )
     except ValueError as e:
         raise HTTPException(400, str(e))
