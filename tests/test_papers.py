@@ -65,7 +65,7 @@ def _entrar_como_revisor(cliente):
     """Un revisor, no el administrador: los papers no son cosa de un rol."""
     cliente.post("/api/sesion", json={"usuario": "jefa", "contrasena": "contrasena-larga"})
     r = cliente.post("/api/usuarios", json={"nombre": "ana", "contrasena": "otra-contrasena-larga",
-                                            "rol": "revisor"})
+                                            "rol": "revisor", "experiencia": 2})
     assert r.status_code == 200, r.text
     cliente.post("/api/sesion/salir")
     r = cliente.post("/api/sesion", json={"usuario": "ana", "contrasena": "otra-contrasena-larga"})

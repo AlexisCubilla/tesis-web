@@ -594,6 +594,12 @@ html[data-tema="claro"] .ing-dato,
 html[data-tema="claro"] .ing-aro { display: none; }
 
 * { box-sizing: border-box; }
+/* `hidden` OCULTA, SIEMPRE. El `display: none` que le da el navegador pierde contra cualquier
+   `display` de autor —`.boton` es `flex`—, y el atributo deja de hacer nada sin ningún error. Pasó
+   tres veces (`.pestanas`, `.menu-cuenta`, `.velo`) y la tercera dejó a la vista el «Reintentar» de
+   la revisión cuando no hay editor que reintentar. Las reglas puntuales siguen, pero ya no hacen
+   falta: esta las cubre a todas. */
+[hidden] { display: none !important; }
 
 /* ---------------------------------------------------------------------------
    Íconos.
@@ -827,6 +833,11 @@ p { margin: 0 0 1em; text-wrap: pretty; }
 }
 .barra .btn-tema svg { width: 17px; height: 17px; }
 .barra .btn-tema:hover { color: var(--texto); background: var(--boton-hover); }
+
+/* El selector de idioma, al lado del tema y con su mismo peso: también es una preferencia de quien
+   mira. Muestra el idioma AL QUE SE VA, como el ícono del tema, y en siglas porque una bandera
+   dice país y no idioma. */
+.barra .btn-idioma { font: 600 .74rem/1 var(--mono, monospace); letter-spacing: .04em; }
 
 /* El avatar lleva la INICIAL y no un ícono genérico: con varios revisores, decir de quién es la
    sesión sin abrir nada importa, porque lo que se guarda queda firmado con ese nombre. */
@@ -1155,6 +1166,13 @@ th.ordenable.num button { justify-content: flex-end; }
   border: 1px solid var(--borde); background: var(--fondo-2); color: var(--texto);
   font: inherit; font-size: .88rem; line-height: 1.55; resize: vertical; min-height: 76px; }
 .encuesta textarea:focus { outline: none; border-color: var(--borde-fuerte); }
+/* La pregunta del evento va en un `fieldset` solo para poder bloquearla entera (`bloquearConjunto`
+   en app.js): sin borde ni sangría propios. Bloqueada se apaga, pero lo marcado se sigue leyendo. */
+.encuesta fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.encuesta fieldset:disabled { opacity: .45; }
+.encuesta fieldset:disabled .escala label { cursor: not-allowed; }
+.encuesta fieldset:disabled .escala label:hover { border-color: var(--borde); }
+#aviso-conjunto { margin: 12px 0 0; font-size: .82rem; }
 .encuesta .pie { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
 
 /* Las secciones de un evento: una fila por sección, con su número —el mismo que se ve sobre el

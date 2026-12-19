@@ -32,7 +32,7 @@ window.Grafico = (function () {
   }
 
   const fmt = (v, d = 2) => (v == null || !isFinite(v))
-    ? '—' : Number(v).toLocaleString('es', { maximumFractionDigits: d });
+    ? '—' : Number(v).toLocaleString(I18n.locale, { maximumFractionDigits: d });
 
   /** Lo que toda opción comparte: tipografías, colores de eje y caja del globo, según el tema. */
   function comun() {
@@ -84,8 +84,8 @@ window.Grafico = (function () {
           const x = document.createElement('button');
           x.type = 'button';
           x.className = 'grafico-btn';
-          x.textContent = '⤢ Agrandar';
-          x.title = 'Abrir el gráfico en grande';
+          x.textContent = I18n.t('⤢ Agrandar', '⤢ Enlarge');
+          x.title = I18n.t('Abrir el gráfico en grande', 'Open the chart full size');
           x.addEventListener('click', () => this._agrandar());
           b.appendChild(x);
         }
@@ -117,8 +117,8 @@ window.Grafico = (function () {
         x.type = 'button';
         x.className = 'grafico-btn grafico-lupa';
         x.textContent = '⤢';
-        x.title = 'Abrir el gráfico en grande';
-        x.setAttribute('aria-label', 'Abrir el gráfico en grande');
+        x.title = I18n.t('Abrir el gráfico en grande', 'Open the chart full size');
+        x.setAttribute('aria-label', I18n.t('Abrir el gráfico en grande', 'Open the chart full size'));
         x.addEventListener('click', () => this._agrandar());
         this.caja.appendChild(x);
       }
@@ -166,13 +166,13 @@ window.Grafico = (function () {
       /* `tituloAgrandado` es para el gráfico que NO lleva título arriba porque ya está adentro de
          algo que lo nombra —el diálogo de un evento, por ejemplo—. Sin esto, agrandarlo abría una
          ventana rotulada «Gráfico», sin decir de qué. */
-      t.textContent = this.cfg.titulo || this.cfg.tituloAgrandado || 'Gráfico';
+      t.textContent = this.cfg.titulo || this.cfg.tituloAgrandado || I18n.t('Gráfico', 'Chart');
       const esp = document.createElement('span');
       esp.className = 'esp';
       const cerrar = document.createElement('button');
       cerrar.type = 'button';
       cerrar.className = 'grafico-btn';
-      cerrar.textContent = '✕ Cerrar';
+      cerrar.textContent = I18n.t('✕ Cerrar', '✕ Close');
       cerrar.addEventListener('click', () => dlg.close());
       cab.append(t, esp, cerrar);
 
@@ -207,16 +207,18 @@ window.Grafico = (function () {
       iconStyle: { borderColor: c.tenue },
       emphasis: { iconStyle: { borderColor: varCss('--acento') } },
       feature: {
-        dataZoom: { title: { zoom: 'Acercar un tramo', back: 'Deshacer' }, yAxisIndex: 'none' },
-        restore: { title: 'Ver todo' },
-        dataView: { title: 'Ver los datos', lang: ['Datos', 'Cerrar', 'Actualizar'], readOnly: true,
+        dataZoom: { title: { zoom: I18n.t('Acercar un tramo', 'Zoom into a range'), back: I18n.t('Deshacer', 'Undo') }, yAxisIndex: 'none' },
+        restore: { title: I18n.t('Ver todo', 'Show all') },
+        dataView: { title: I18n.t('Ver los datos', 'View the data'),
+                    lang: [I18n.t('Datos', 'Data'), I18n.t('Cerrar', 'Close'), I18n.t('Actualizar', 'Refresh')],
+                    readOnly: true,
                     backgroundColor: varCss('--panel'), textColor: c.tinta,
                     buttonColor: varCss('--acento-hondo'),
                     // Sin `optionToContent`, ECharts vuelca una serie abajo de la otra y el índice
                     // de medición se repite una vez por señal: 246 líneas para 79 mediciones. Lo
                     // que hace falta es una fila por medición y una columna por señal.
                     optionToContent: tabla },
-        saveAsImage: { title: 'Guardar imagen', name: 'grafico', pixelRatio: 2,
+        saveAsImage: { title: I18n.t('Guardar imagen', 'Save image'), name: I18n.t('grafico', 'chart'), pixelRatio: 2,
                        backgroundColor: varCss('--panel') },
       },
     };
@@ -253,7 +255,9 @@ window.Grafico = (function () {
           '</tr>');
       }
       const aviso = paso > 1
-        ? `<p class="grafico-pie">Se lista 1 de cada ${paso} filas (${filas.length} de ${i1 - i0 + 1}). Acercá el gráfico para verlas todas.</p>`
+        ? '<p class="grafico-pie">' + I18n.t(
+          `Se lista 1 de cada ${paso} filas (${filas.length} de ${i1 - i0 + 1}). Acercá el gráfico para verlas todas.`,
+          `Showing 1 of every ${paso} rows (${filas.length} of ${i1 - i0 + 1}). Zoom into the chart to see them all.`) + '</p>'
         : '';
       return '<div class="grafico-tabla tabla-scroll"><table><thead><tr>'
         + enc.map((h) => '<th>' + escapar(h) + '</th>').join('')
@@ -288,7 +292,8 @@ window.Grafico = (function () {
                        : { show: false } },
                    { xAxis: b }]);
       }
-      for (const s of cfg.secciones || []) {
+      // `cfg.previa` es el rango que se está arrastrando: se dibuja como una sección elegida más.
+      for (const s of [...(cfg.secciones || []), ...(cfg.previa ? [cfg.previa] : [])]) {
         const [a, b] = rango(s.desde, s.hasta);
         /* La ACTIVA —la elegida en la lista— lleva relleno fuerte y los dos bordes en el acento.
            Solo con más relleno no alcanzaba: entre .16 y .32 de alfa sobre fondo oscuro la
@@ -409,10 +414,13 @@ window.Grafico = (function () {
          Solo en el gráfico del diálogo, no en la copia agrandada: la lista de secciones vive en el
          diálogo, y una sección marcada en una ventana que tapa esa lista no se vería aparecer. */
       if (cfg.alSeleccionar && !comp && !enModal) {
+        /* LA CAJA ES INVISIBLE: lo que se ve mientras se arrastra es `cfg.previa`, dibujada en los
+           tres paneles. La caja de ECharts se queda en el panel donde empezó el arrastre aunque
+           mida sobre todos los ejes, así que al arrastrar se veía una franja en un solo panel y
+           al soltar aparecía la sección de arriba abajo: dos dibujos distintos para el mismo rango. */
         o.brush = {
           xAxisIndex: 'all', brushType: 'lineX', brushMode: 'single', transformable: false,
-          brushStyle: { color: varCss('--marca-seccion-activa'), borderColor: varCss('--acento'),
-                        borderWidth: 1 },
+          brushStyle: { color: 'rgba(0,0,0,0)', borderColor: 'rgba(0,0,0,0)', borderWidth: 0 },
           // Sin atenuar lo que queda afuera: acá la caja no filtra datos, solo mide un rango.
           inBrush: {}, outOfBrush: { colorAlpha: 1 },
         };
@@ -422,8 +430,11 @@ window.Grafico = (function () {
 
     // El pie y el título se arman siempre: el marco los oculta mientras es miniatura y los
     // muestra al abrirse en grande.
-    const pie = `${n} ${cfg.sustantivo || 'puntos'}. Para acercarte a un tramo: arrastrá los `
-      + 'extremos de la barra de abajo, o usá la lupa de la esquina y encerrá el tramo en un recuadro.';
+    const pie = I18n.t(
+      `${n} ${cfg.sustantivo || 'puntos'}. Para acercarte a un tramo: arrastrá los `
+        + 'extremos de la barra de abajo, o usá la lupa de la esquina y encerrá el tramo en un recuadro.',
+      `${n} ${cfg.sustantivo || (n === 1 ? 'point' : 'points')}. To zoom into a range: drag the `
+        + 'ends of the bar below, or use the magnifier in the corner and draw a box around the range.');
     const seleccionable = typeof cfg.alSeleccionar === 'function' && !compacto;
     const g = new Grafo(destino, {
       titulo: cfg.titulo, tituloAgrandado: cfg.tituloAgrandado, alto, opcion, pie, compacto,
@@ -440,8 +451,28 @@ window.Grafico = (function () {
       /* Al soltar: se pasa el rango en índices de lo dibujado, semiabierto, recortado a
          `cfg.limitesSeleccion` si lo hay, y la caja se borra — la sección la dibuja quien la
          guarde, con `marcarSecciones`, recién cuando exista. Un clic sin arrastre no es nada. */
+      /* Mientras se arrastra, el rango se dibuja como sección en los tres paneles —ver la nota de
+         `o.brush`—. Un cuadro por vez: el evento llega con cada movimiento del ratón. */
+      let cuadro = null;
+      const previa = (rango) => {
+        cfg.previa = rango;
+        if (cuadro) return;
+        cuadro = requestAnimationFrame(() => {
+          cuadro = null;
+          const c = comun();
+          g.eco.setOption({ series: paneles.map((_, i) => ({ markArea: areas(c, i) })) });
+        });
+      };
+      g.eco.on('brush', (p) => {
+        const area = ((p.batch && p.batch[0] && p.batch[0].areas) || p.areas || [])[0];
+        if (!area || !area.coordRange) { if (cfg.previa) previa(null); return; }
+        const desde = Math.max(0, Math.round(area.coordRange[0]));
+        const hasta = Math.min(n, Math.round(area.coordRange[1]) + 1);
+        previa({ desde, hasta, activa: true });
+      });
       g.eco.on('brushEnd', (p) => {
         const area = (p.areas || [])[0];
+        previa(null);
         g.eco.dispatchAction({ type: 'brush', areas: [] });
         if (!area || !area.coordRange) return;
         let desde = Math.max(0, Math.round(area.coordRange[0]));
